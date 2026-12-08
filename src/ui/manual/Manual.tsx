@@ -1,10 +1,11 @@
 import { ArrowUpRight, BookOpen, Check, Copy, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import { lessons } from '../../content/manual/pt-BR/lessons';
+import { upgrades, type UpgradeId } from '../../content/upgrades/tree';
 
 type Lesson = keyof typeof lessons;
 
-export function Manual({ unlocked, busy, onUse }: { unlocked: boolean; busy: boolean; onUse: (code: string) => void }) {
+export function Manual({ unlocked, busy, onUse }: { unlocked: UpgradeId[]; busy: boolean; onUse: (code: string) => void }) {
   const [selected, setSelected] = useState<Lesson>('basics');
   const [copyState, setCopyState] = useState<{ lesson: Lesson; status: 'copied' | 'error' }>();
   const lesson = lessons[selected];
@@ -26,13 +27,14 @@ export function Manual({ unlocked, busy, onUse }: { unlocked: boolean; busy: boo
     </div></div>
     <div className="lesson-tabs" aria-label="Lições do manual">
       <button type="button" aria-pressed={selected === 'basics'} onClick={() => setSelected('basics')}>{lessons.basics.tab}</button>
-      <button type="button" aria-pressed={selected === 'repetition'} disabled={!unlocked} onClick={() => setSelected('repetition')}>
-        {!unlocked && <LockKeyhole size={12} />}{lessons.repetition.tab}
-      </button>
+      {upgrades.map(({ id }) => <button key={id} type="button" aria-pressed={selected === id} disabled={!unlocked.includes(id)} onClick={() => setSelected(id)}>
+        {!unlocked.includes(id) && <LockKeyhole size={12} />}{lessons[id].tab}
+      </button>)}
     </div>
     <div className="lesson-body">
       <h3>{lesson.title}</h3>
       <p>{lesson.description}</p>
+      {lesson.note && <p className="lesson-note">{lesson.note}</p>}
       <pre><code>{lesson.example}</code></pre>
       <div className="lesson-actions">
         <button type="button" onClick={copy}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copiado' : 'Copiar'}</button>

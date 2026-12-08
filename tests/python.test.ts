@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { before, test } from 'node:test';
+import { loadPyodide } from 'pyodide';
+import { lessons } from '../src/content/manual/pt-BR/lessons';
+import { applyCommand, growStage, maturity, newFarm, type Command, type Farm, type FarmAction } from '../src/game/simulation/farm';
+
+let python: Awaited<ReturnType<typeof loadPyodide>>;
+
+before(async () => {
+  python = await loadPyodide();
+  python.runPython(await readFile(new URL('../src/python/runner.py', import.meta.url), 'utf8'));
+});
+
+function execute(source: string, unlocked: string[] = [], initialFarm = newFarm()) {
+  let farm = initialFarm;
+  const actions: FarmAction[] = [];
+  const output: string[] = [];
+  const scope = python.runPython("{'execute': execute}");
+  const bindings = {
+    source, unlocked: JSON.stringify(unlocked),
+    command: (name: Command, line: number) => {
+      const action = applyCommand(farm, name, line);
+      actions.push(action);
+      farm = action.state;
+      return action.success;
+    },
+    query: (name: string) => {
+      if (name === 'tem_canteiros_vazios') return farm.plots.includes(null);
+      if (name === 'canteiro_vazio') return farm.plots[farm.position] === null;
+      return growStage(farm.plots[farm.position], farm.tick) === maturity;
+    },
+    on_line: () => {}, on_output: (text: string) => output.push(text), stopped: () => false,
+  };
+  try {
+    for (const [key, value] of Object.entries(bindings)) scope.set(key, value);
+    const result = JSON.parse(python.runPython('execute(source, unlocked, command, query, on_line, on_output, stopped)', { globals: scope }));
+    return { ...result, farm, actions, output };
+  } finally {
+    scope.destroy();
+  }
+}
+
+test('MVP programs continue to grow, harvest and fill the field', () => {
+  const first = execute(lessons.basics.example);
+  assert.equal(first.status, 'finished');
+  assert.equal(first.farm.harvested, 1);
+  assert.deepEqual(first.actions.map(({ line }: FarmAction) => line), [2, 3, 4, 5, 6, 7]);
+  const loop = execute(lessons.repeticao.example, ['repeticao'], first.farm);
+  assert.equal(loop.status, 'finished');
+  assert.ok(loop.farm.plots.every((plot: Farm['plots'][number]) => plot !== null));
+});
+
+test('unbought structures stop before any field actions', () => {
+  const blocked = execute('mover()\nif True:\n    plantar()', ['repeticao', 'variaveis']);
+  assert.equal(blocked.status, 'error');
+  assert.equal(blocked.line, 2);
+  assert.match(blocked.message, /Decisões/);
+  assert.equal(blocked.actions.length, 0);
+});
+
+test('manual shows query values and uses branching to harvest and replant', () => {
+  const unlocked = ['repeticao', 'variaveis', 'decisoes'];
+  assert.deepEqual(execute(lessons.variaveis.example, unlocked).output, ['False', 'False']);
+  const decisions = execute(lessons.decisoes.example, unlocked);
+  assert.equal(decisions.status, 'finished');
+  assert.equal(decisions.farm.harvested, 2);
+  assert.equal(decisions.farm.position, 0);
+  assert.equal(decisions.farm.credits, 4);
+});
+
+test('a loop without field actions ends with a useful error', () => {
+  const runaway = execute('while True:\n    pass', ['repeticao']);
+  assert.equal(runaway.status, 'error');
+  assert.match(runaway.message, /sem agir/);
+});

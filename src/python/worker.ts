@@ -1,5 +1,5 @@
 import type { loadPyodide } from 'pyodide';
-import { applyCommand, type Command } from '../game/simulation/farm';
+import { applyCommand, growStage, maturity, type Command } from '../game/simulation/farm';
 import { permitCell, stopCell, type Request, type Response } from './bridge';
 import runner from './runner.py?raw';
 
@@ -33,7 +33,7 @@ worker.onmessage = async ({ data }: MessageEvent<Request>) => {
   const scope = python.runPython("{'execute': execute}");
   const bindings = {
     source,
-    unlocked,
+    unlocked: JSON.stringify(unlocked),
     command: (name: Command, line: number) => {
       if (stopped()) return false;
       const action = applyCommand(farm, name, line);
@@ -45,19 +45,24 @@ worker.onmessage = async ({ data }: MessageEvent<Request>) => {
       }
       return action.success;
     },
-    query: () => farm.plots.includes(null),
+    query: (name: string) => {
+      if (name === 'tem_canteiros_vazios') return farm.plots.includes(null);
+      if (name === 'canteiro_vazio') return farm.plots[farm.position] === null;
+      return growStage(farm.plots[farm.position], farm.tick) === maturity;
+    },
     on_line: (line: number) => {
       const now = performance.now();
       if (now - lastTrace < 40) return;
       lastTrace = now;
       send({ type: 'line', id, line });
     },
+    on_output: (message: string) => send({ type: 'output', id, message }),
     stopped,
   };
 
   try {
     Object.entries(bindings).forEach(([name, value]) => scope.set(name, value));
-    const result = python.runPython('execute(source, unlocked, command, query, on_line, stopped)', { globals: scope });
+    const result = python.runPython('execute(source, unlocked, command, query, on_line, on_output, stopped)', { globals: scope });
     send({ type: 'done', id, ...JSON.parse(result) });
   } catch (error) {
     console.error('Falha ao executar o script', error);

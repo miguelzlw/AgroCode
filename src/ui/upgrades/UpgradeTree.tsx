@@ -1,10 +1,12 @@
-import { Check, CornerDownRight, LockKeyhole, Repeat2, Sprout, Wheat } from 'lucide-react';
-import { repetition } from '../../content/upgrades/tree';
+import { Check, CornerDownRight, GitBranch, LockKeyhole, Repeat2, Sprout, Variable, Wheat } from 'lucide-react';
+import { upgrades, type Upgrade, type UpgradeId } from '../../content/upgrades/tree';
+import { canBuyUpgrade } from '../../progression/purchase';
+
+const icons = { repeticao: Repeat2, variaveis: Variable, decisoes: GitBranch };
 
 export function UpgradeTree({ unlocked, credits, busy, onBuy }: {
-  unlocked: boolean; credits: number; busy: boolean; onBuy: () => void;
+  unlocked: UpgradeId[]; credits: number; busy: boolean; onBuy: (upgrade: Upgrade) => void;
 }) {
-  const available = credits >= repetition.price && !busy;
   return <section id="evolucao" className="panel bottom-panel" aria-labelledby="tree-title">
     <div className="section-heading"><div className="section-icon"><Sprout size={19} /></div><div>
       <h2 id="tree-title">Árvore de evolução</h2>
@@ -15,16 +17,25 @@ export function UpgradeTree({ unlocked, credits, busy, onBuy }: {
         <div className="node-symbol"><Check size={17} /></div>
         <div><strong>Comandos básicos</strong><span>Mover, plantar e colher</span></div>
       </div>
-      <CornerDownRight className="tree-connector" size={16} aria-hidden="true" />
-      <div className={`tree-node ${unlocked ? 'tree-passed' : 'tree-locked'}`}>
-        <div className="node-symbol"><Repeat2 size={18} /></div>
-        <div><strong>{repetition.name}</strong><span>Automatize com <code>while</code></span></div>
-        {unlocked ? <span className="node-unlocked"><Check size={14} /> Liberado</span> : <button
-          className="purchase" type="button" disabled={!available} onClick={onBuy}
-          aria-label={`Comprar Repetição por ${repetition.price} créditos`}>
-          {available ? <Wheat size={14} /> : <LockKeyhole size={13} />}{repetition.price} créditos
-        </button>}
-      </div>
+      {upgrades.map((upgrade) => {
+        const owned = unlocked.includes(upgrade.id);
+        const available = !busy && canBuyUpgrade(upgrade, unlocked, credits);
+        const prerequisite = upgrades.find(({ id }) => id === upgrade.requires);
+        const Icon = icons[upgrade.id];
+        return <div className="tree-entry" key={upgrade.id}>
+          <CornerDownRight className="tree-connector" size={16} aria-hidden="true" />
+          <div className={`tree-node ${owned ? 'tree-passed' : 'tree-locked'}`}>
+            <div className="node-symbol"><Icon size={18} /></div>
+            <div><strong>{upgrade.name}</strong><span>{upgrade.description}</span></div>
+            {owned ? <span className="node-unlocked"><Check size={14} /> Liberado</span> : <button
+              className="purchase" type="button" disabled={!available} onClick={() => onBuy(upgrade)}
+              title={prerequisite && !unlocked.includes(prerequisite.id) ? `Requer ${prerequisite.name}` : undefined}
+              aria-label={`Comprar ${upgrade.name} por ${upgrade.price} créditos`}>
+              {available ? <Wheat size={14} /> : <LockKeyhole size={13} />}{upgrade.price} créditos
+            </button>}
+          </div>
+        </div>;
+      })}
     </div>
   </section>;
 }

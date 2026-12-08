@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Farm, FarmAction } from '../game/simulation/farm';
+import type { UpgradeId } from '../content/upgrades/tree';
 import { permitCell, stopCell, type Request, type Response, type Speed } from './bridge';
 
 type Runtime = 'loading' | 'ready' | 'unavailable';
@@ -66,6 +67,8 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
 
       if (data.type === 'line') {
         if (Atomics.load(running.control, stopCell) === 0) setLine(data.line);
+      } else if (data.type === 'output') {
+        log(data.message);
       } else if (data.type === 'action') {
         setLine(data.action.line);
         log(data.action.message, data.action.success ? data.action.command === 'colher' ? 'good' : 'info' : 'warn');
@@ -95,7 +98,7 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
     };
   }, [generation]);
 
-  function run(source: string, farm: Farm, unlocked: boolean) {
+  function run(source: string, farm: Farm, unlocked: UpgradeId[]) {
     if (runtime !== 'ready' || !worker.current || session.current || !source.trim()) return;
     const control = new Int32Array(new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT));
     const id = ++nextId.current;

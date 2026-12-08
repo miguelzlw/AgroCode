@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Sprout, Square, Terminal, Wheat } from 'lucide-react';
 import { growStage, maturity, type FarmAction } from '../game/simulation/farm';
-import { repetition } from '../content/upgrades/tree';
+import { progressionStage, totalStages, upgrades, type Upgrade } from '../content/upgrades/tree';
 import { loadSave, writeSave } from '../persistence/save';
-import { buyRepetition } from '../progression/purchase';
+import { buyUpgrade, canBuyUpgrade } from '../progression/purchase';
 import type { Speed } from '../python/bridge';
 import { usePython } from '../python/usePython';
 import { FarmMap, type MapControls } from '../rendering/pixi/FarmMap';
@@ -30,21 +30,25 @@ export function App() {
   const readyCount = farm.plots.filter((plot) => growStage(plot, farm.tick) === maturity).length;
   const plantedCount = farm.plots.filter((plot) => plot !== null).length;
   const latestLog = python.logs.at(-1);
-  const nextObjective = unlocked
-    ? plantedCount === farm.plots.length ? 'O terreno está cheio. Colha o trigo maduro para continuar.' : 'Use um laço para preencher os canteiros vazios.'
-    : farm.credits >= repetition.price ? 'Compre Repetição na árvore para liberar o comando while.' : 'Faça sua primeira colheita para liberar a repetição.';
+  const nextUpgrade = upgrades.find((upgrade) => canBuyUpgrade(upgrade, unlocked, farm.credits));
+  const stage = progressionStage(unlocked);
+  let nextObjective = 'Faça sua primeira colheita para liberar a repetição.';
+  if (stage === 2) nextObjective = plantedCount === farm.plots.length
+    ? 'O terreno está cheio. Colha o trigo maduro para continuar.' : 'Use um laço para preencher os canteiros vazios.';
+  if (stage >= 3) nextObjective = 'Consulte o estado do canteiro antes de colher ou plantar.';
+  if (nextUpgrade) nextObjective = `Compre ${nextUpgrade.name} na árvore para avançar.`;
 
   useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
   useEffect(() => {
     if (consoleOpen && output.current) output.current.scrollTop = output.current.scrollHeight;
   }, [consoleOpen, python.logs]);
 
-  function purchase() {
+  function purchase(upgrade: Upgrade) {
     if (busy) return;
-    const updated = buyRepetition(farm, unlocked);
+    const updated = buyUpgrade(upgrade, farm, unlocked);
     if (updated) {
-      setFarm(updated);
-      setUnlocked(true);
+      setFarm(updated.farm);
+      setUnlocked(updated.unlocked);
     }
   }
 
@@ -75,7 +79,7 @@ export function App() {
     <main id="oficina" className="workspace mx-auto">
       <div className="intro flex flex-wrap items-end justify-between gap-3">
         <div><h1>Área de cultivo</h1><p>{nextObjective}</p></div>
-        <div className="stage-pill"><Sprout size={15} /> Etapa {unlocked ? '2' : '1'} de 2</div>
+        <div className="stage-pill"><Sprout size={15} /> Etapa {stage} de {totalStages}</div>
       </div>
 
       <div className={`workspace-grid ${viewLarge ? 'expanded-field' : ''}`}>

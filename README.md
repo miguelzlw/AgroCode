@@ -1,6 +1,6 @@
 # Horta de Sinal
 
-Aprenda Python programando um drone agrícola. Colha trigo, compre novos comandos e transforme instruções repetidas em rotinas de cultivo. O MVP cobre os dois primeiros estágios da fazenda.
+Aprenda Python programando um drone agrícola. Colha trigo, compre novos comandos e transforme instruções repetidas em rotinas que escolhem a ação certa para cada canteiro.
 
 ## Rodar localmente
 
@@ -27,6 +27,9 @@ O mapa usa o renderizador Canvas 2D do PixiJS. Pyodide e as fontes são servidos
 | `plantar()` | Planta trigo no canteiro atual, se estiver vazio. |
 | `colher()` | Recolhe trigo maduro no canteiro atual e rende dois créditos. |
 | `tem_canteiros_vazios()` | Retorna um booleano. Disponível com Repetição. |
+| `pode_colher()` e `canteiro_vazio()` | Consultam o canteiro atual. Disponíveis com Variáveis. |
+
+Depois de aprender `while`, use **Variáveis** para nomear valores e **Decisões** para escolher o que fazer com `if`, `elif` e `else`. O manual demonstra como colher trigo maduro, replantar e passar por canteiros em crescimento.
 
 Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
 
@@ -38,6 +41,6 @@ Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, 
 - `src/content` guarda o roteiro das lições e os dados dos upgrades. `src/progression` aplica as compras.
 - `src/ui` organiza editor, árvore e manual. `src/persistence` trata o progresso local.
 
-Para contribuir, rode `npm run build` e confira no navegador a primeira colheita, a compra de Repetição e o laço do manual.
+Para contribuir, rode `npm test` e `npm run build`. Confira no navegador a primeira colheita, a compra de Repetição e os roteiros do manual.
 
 O código e a arte do projeto usam a [licença MIT](LICENSE). As dependências conservam suas licenças. A distribuição inclui [Pyodide, licenciado sob MPL 2.0](https://github.com/pyodide/pyodide/tree/0.28.3), e sua biblioteca padrão [CPython](https://docs.python.org/3.13/license.html). Os [avisos de terceiros](public/third-party.txt) acompanham o build.

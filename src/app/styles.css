@@ -123,7 +123,8 @@ svg { flex: none; }
 .section-heading p { margin-top: 1px; color: var(--soft); font-size: 12px; }
 .section-icon { display: grid; place-items: center; flex: none; width: 35px; height: 35px; border-radius: 8px; border: 1px solid #425647; background: #2a3c31; color: #c2e2b1; }
 .tree-track { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 13px; gap: 12px; }
-.tree-connector { position: absolute; z-index: 1; left: 23px; top: 48px; color: #8da693; }
+.tree-entry { position: relative; }
+.tree-connector { position: absolute; z-index: 1; left: 23px; top: -12px; color: #8da693; }
 .tree-node { display: flex; align-items: center; gap: 9px; min-height: 48px; border: 1px solid #3b5040; border-radius: 8px; padding: 6px 8px; background: #202d26; }
 .tree-node strong, .tree-node div > span { display: block; }
 .tree-node strong { color: #e3eee0; font-size: 12px; font-weight: 800; }
@@ -137,7 +138,7 @@ svg { flex: none; }
 .purchase:hover:not(:disabled) { background: #5f492b; }
 .purchase:disabled { border-color: #514737; color: #cbb78d; background: #2c2e25; }
 .node-unlocked { color: #c0e8ae; font-family: inherit; font-weight: 750; }
-.lesson-tabs { display: flex; gap: 5px; margin-top: 12px; border-bottom: 1px solid var(--border); }
+.lesson-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; border-bottom: 1px solid var(--border); }
 .lesson-tabs button { display: flex; align-items: center; gap: 5px; padding: 5px 8px 7px; color: #c1d0c3; font-size: 11px; font-weight: 800; border-bottom: 2px solid transparent; }
 .lesson-tabs button[aria-pressed=true] { color: var(--mint); border-bottom-color: #bce994; }
 .lesson-tabs button:disabled { color: #8fa396; }
