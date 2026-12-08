@@ -68,11 +68,11 @@ svg { flex: none; }
 .icon-button:hover { color: var(--mint); background: #31463a; }
 .map-panel { display: flex; flex-direction: column; overflow: hidden; scroll-margin-top: 8px; }
 .mobile-execution { display: none; }
-.map-frame { position: relative; flex: 1; min-height: clamp(340px, 32vw, 460px); isolation: isolate; overflow: hidden; background: #3c6855; }
+.map-frame { position: relative; flex: 1; min-height: clamp(340px, 32vw, 460px); isolation: isolate; contain: paint; overflow: hidden; background: #3c6855; }
 .map-frame::after { content: ''; pointer-events: none; position: absolute; inset: 0; box-shadow: inset 0 0 65px #162e2866; }
 .expanded-field .map-frame { min-height: min(58vw, 580px); }
 .map-canvas { position: absolute; inset: 0; }
-.map-canvas canvas { display: block; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.map-canvas canvas { display: block; position: absolute; top: 50%; left: 50%; transform: translate3d(-50%, -50%, 0); }
 .map-fallback { height: 100%; display: grid; place-items: center; padding: 24px; text-align: center; }
 .drone-chip, .plot-chip { position: absolute; z-index: 1; display: flex; align-items: center; gap: 7px; padding: 7px 9px; border: 1px solid #7aa28b; border-radius: 6px; color: #e4f5de; background: #1b392edb; font: 10px var(--mono); box-shadow: 0 3px 10px #152a286b; }
 .drone-chip { top: 13px; left: 13px; }
@@ -88,7 +88,7 @@ svg { flex: none; }
 .dot-empty { background: #aa8a67; }.dot-growing { background: #a3d47d; }.dot-ready { background: #ebc576; }
 .dot-compromised { background: #d6a2e8; }
 
-.editor-panel { display: flex; flex-direction: column; background: linear-gradient(155deg, #1b2824e8, #192322f4 76%); backdrop-filter: blur(15px); }
+.editor-panel { display: flex; flex-direction: column; background: linear-gradient(155deg, #1b2824e8, #192322f4 76%); }
 .runtime { display: inline-flex; align-items: center; gap: 7px; font: 10px var(--mono); color: #b9d7b6; white-space: nowrap; }
 .runtime.loading { color: var(--gold); }.runtime.loading i { background: var(--gold); box-shadow: none; }
 .runtime.unavailable { color: #f6ad91; }.runtime.unavailable i { background: #f6ad91; box-shadow: none; }
