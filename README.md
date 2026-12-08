@@ -33,6 +33,8 @@ Depois de aprender `while`, use **Variáveis** para nomear valores e **Decisões
 
 **Percurso contado** libera `for`, `range()`, `lado_terreno()` e direções como `mover("leste")`. **Expansão** aumenta a área para 4×4 e libera `plantar("feijao")`. Feijoeiros vizinhos amadurecem mais rápido.
 
+**Listas**, **Dicionários** e **Funções** ensinam a guardar trajetos, relacionar cultivos a setores e nomear rotinas reutilizáveis. O **Motor ágil** reduz em 25% o tempo de apresentação dos deslocamentos.
+
 Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
 
 ## Estrutura e contribuição

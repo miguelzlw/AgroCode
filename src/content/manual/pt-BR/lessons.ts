@@ -42,4 +42,28 @@ export const lessons: Record<'basics' | UpgradeId, Lesson> = {
     description: 'O feijão rende quatro créditos. Quando dois feijoeiros crescem em canteiros vizinhos, ambos amadurecem após três ações bem-sucedidas. Sozinho, cada feijoeiro leva cinco ações.',
     example: 'for linha in range(lado_terreno()):\n    for coluna in range(lado_terreno()):\n        if pode_colher():\n            colher()\n        if canteiro_vazio():\n            plantar("feijao")\n        mover()',
   },
+  listas: {
+    tab: 'Listas',
+    title: 'Transforme direções em uma rota',
+    description: 'Coloque os valores entre colchetes. O for visita cada item na ordem da lista. Um índice como rota[0] consulta o primeiro item.',
+    example: 'rota = ["leste", "sul", "oeste", "norte"]\nprint(rota[0])\nfor direcao in rota:\n    if pode_colher():\n        colher()\n    mover(direcao)',
+  },
+  dicionarios: {
+    tab: 'Dicionários',
+    title: 'Escolha o cultivo por setor',
+    description: 'Um dicionário liga uma chave a um valor. Neste exemplo, cada setor guarda o nome do cultivo que deve receber.',
+    example: 'cultivos = {"norte": "trigo", "sul": "feijao"}\nsetores = ["norte", "sul"]\nfor setor in setores:\n    if pode_colher():\n        colher()\n    if canteiro_vazio():\n        plantar(cultivos[setor])\n    mover()',
+  },
+  funcoes: {
+    tab: 'Funções',
+    title: 'Reutilize o cuidado de um canteiro',
+    description: 'def define uma função. O parâmetro semente recebe o valor enviado na chamada e return devolve o resultado ao programa.',
+    example: 'def cuidar(semente):\n    if pode_colher():\n        colher()\n    if canteiro_vazio():\n        plantar(semente)\n        return True\n    return False\n\nfor passo in range(lado_terreno()):\n    plantou = cuidar("feijao")\n    print(plantou)\n    mover()',
+  },
+  motor: {
+    tab: 'Motor',
+    title: 'Deslocamentos mais rápidos',
+    description: 'O motor reduz o tempo de apresentação de cada movimento em 25%. Tempo de cultivo e ordem das ações seguem as mesmas regras.',
+    example: 'for passo in range(lado_terreno()):\n    mover()',
+  },
 };

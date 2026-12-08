@@ -1,4 +1,5 @@
-export type UpgradeId = 'repeticao' | 'variaveis' | 'decisoes' | 'percurso' | 'expansao';
+export type UpgradeId = 'repeticao' | 'variaveis' | 'decisoes' | 'percurso' | 'expansao'
+  | 'listas' | 'dicionarios' | 'funcoes' | 'motor';
 
 export type Upgrade = {
   id: UpgradeId;
@@ -15,10 +16,14 @@ export const upgrades: Upgrade[] = [
   { id: 'decisoes', name: 'Decisões', description: 'Escolha ações com if e else', price: 2, requires: 'variaveis', stage: 3 },
   { id: 'percurso', name: 'Percurso contado', description: 'Use for, range e direções', price: 4, requires: 'decisoes', stage: 4 },
   { id: 'expansao', name: 'Expansão', description: 'Cultive feijão no terreno 4 × 4', price: 4, requires: 'percurso', stage: 4 },
+  { id: 'listas', name: 'Listas', description: 'Guarde e percorra uma sequência', price: 4, requires: 'expansao', stage: 5 },
+  { id: 'dicionarios', name: 'Dicionários', description: 'Organize dados por chave', price: 4, requires: 'listas', stage: 5 },
+  { id: 'funcoes', name: 'Funções', description: 'Reaproveite rotinas de cultivo', price: 6, requires: 'dicionarios', stage: 5 },
+  { id: 'motor', name: 'Motor ágil', description: 'Melhoria opcional de deslocamento', price: 4, requires: 'expansao', stage: 5 },
 ];
 
 export const totalStages = Math.max(...upgrades.map(({ stage }) => stage));
 
 export function progressionStage(unlocked: UpgradeId[]) {
-  return upgrades.reduce((stage, upgrade) => unlocked.includes(upgrade.id) ? Math.max(stage, upgrade.stage) : stage, 1);
+  return upgrades.reduce((stage, upgrade) => upgrade.id !== 'motor' && unlocked.includes(upgrade.id) ? Math.max(stage, upgrade.stage) : stage, 1);
 }

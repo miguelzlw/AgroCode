@@ -80,3 +80,32 @@ test('for visits each tile and the expansion lesson grows beans on the 4 × 4 fi
   assert.equal(run.farm.plots.filter((plot: Farm['plots'][number]) => plot?.crop === 'feijao').length, 16);
   assert.equal(run.actions.filter(({ command }: FarmAction) => command === 'mover').length, 16);
 });
+
+test('lists, dictionaries and functions keep their normal Python behavior', () => {
+  const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes'];
+  const farm = expandFarm(newFarm());
+  const route = execute(lessons.listas.example, unlocked, farm);
+  assert.equal(route.status, 'finished');
+  assert.equal(route.actions.filter(({ command }: FarmAction) => command === 'mover').length, 4);
+  assert.equal(route.farm.position, 0);
+  assert.deepEqual(route.output, ['leste']);
+  assert.equal(execute(lessons.dicionarios.example, unlocked, farm).status, 'finished');
+  const routine = execute(lessons.funcoes.example, unlocked, farm);
+  assert.equal(routine.status, 'finished');
+  assert.deepEqual(routine.output, ['True', 'True', 'True', 'True']);
+  assert.ok(routine.actions.some(({ line }: FarmAction) => line === 5));
+  const alias = execute('lista = [1]\noutro = lista\nlista += [2]\nprint(outro[1])', unlocked, farm);
+  assert.deepEqual(alias.output, ['2']);
+});
+
+test('in-game collection bounds and error locations avoid browser overload', () => {
+  const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes'];
+  const growth = execute('lista = [1]\nwhile True:\n    lista += lista', unlocked);
+  assert.equal(growth.status, 'error');
+  assert.equal(growth.line, 3);
+  assert.match(growth.message, /512 elementos/);
+  const missing = execute('status = {"trigo": 1}\nprint(status["feijao"])', unlocked);
+  assert.equal(missing.line, 2);
+  assert.match(missing.message, /chave/);
+  assert.match(execute('import sys', unlocked).message, /bloqueada/);
+});

@@ -24,7 +24,8 @@ export function App() {
   const output = useRef<HTMLDivElement>(null);
   const python = usePython(async (action: FarmAction, speed: Speed) => {
     setFarm(action.state);
-    await map.current?.animate(action, speed);
+    const motor = unlocked.includes('motor') && action.command === 'mover' ? 4 / 3 : 1;
+    await map.current?.animate(action, speed * motor);
   });
   const busy = python.activity !== 'idle';
   const readyCount = farm.plots.filter((plot) => growStage(plot, farm.tick) === maturity).length;
@@ -38,6 +39,7 @@ export function App() {
   if (stage >= 3) nextObjective = 'Consulte o estado do canteiro antes de colher ou plantar.';
   if (stage >= 4) nextObjective = farm.size === 4
     ? 'Plante feijão em canteiros vizinhos para acelerar o crescimento.' : 'Percorra o terreno com for e range.';
+  if (stage >= 5) nextObjective = 'Use listas, dicionários e funções para organizar as rotinas do drone.';
   if (nextUpgrade) nextObjective = `Compre ${nextUpgrade.name} na árvore para avançar.`;
 
   useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
