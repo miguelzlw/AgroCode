@@ -1,0 +1,43 @@
+# Horta de Sinal
+
+Aprenda Python programando um drone agrícola. Colha trigo, compre novos comandos e transforme instruções repetidas em rotinas de cultivo. O MVP cobre os dois primeiros estágios da fazenda.
+
+## Rodar localmente
+
+Com Node.js 22.12 ou posterior, execute na pasta do projeto.
+
+```sh
+npm ci
+npm run dev
+```
+
+Abra `http://127.0.0.1:5173`. Para conferir a versão de produção, execute `npm run build` e `npm run preview`.
+
+O mapa usa o renderizador Canvas 2D do PixiJS. Pyodide e as fontes são servidos pelo próprio projeto. O worker usa memória compartilhada para sincronizar o Python com o mapa. Ao hospedar `dist/` em produção, use HTTPS e envie `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: require-corp`. Os servidores `dev` e `preview` já enviam esses cabeçalhos.
+
+## Primeiros passos
+
+1. Execute `fazenda.py`. O exemplo inicial planta trigo, dá uma volta e colhe ao retornar.
+2. Com os dois créditos da colheita, compre **Repetição** na árvore.
+3. Abra **Repetição** no manual e escolha **Usar no editor**. Execute o exemplo para preencher os espaços vazios com `while`.
+
+| Comando | Comportamento |
+| --- | --- |
+| `mover()` | Avança um canteiro na rota circular. |
+| `plantar()` | Planta trigo no canteiro atual, se estiver vazio. |
+| `colher()` | Recolhe trigo maduro no canteiro atual e rende dois créditos. |
+| `tem_canteiros_vazios()` | Retorna um booleano. Disponível com Repetição. |
+
+Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
+
+## Estrutura e contribuição
+
+- `src/game/simulation` concentra as regras determinísticas da fazenda.
+- `src/python` executa o código com CPython via Pyodide e aplica as permissões pedagógicas de cada estágio.
+- `src/rendering/pixi` desenha o terreno vetorial e anima as ações da simulação.
+- `src/content` guarda o roteiro das lições e os dados dos upgrades. `src/progression` aplica as compras.
+- `src/ui` organiza editor, árvore e manual. `src/persistence` trata o progresso local.
+
+Para contribuir, rode `npm run build` e confira no navegador a primeira colheita, a compra de Repetição e o laço do manual.
+
+O código e a arte do projeto usam a [licença MIT](LICENSE). As dependências conservam suas licenças. A distribuição inclui [Pyodide, licenciado sob MPL 2.0](https://github.com/pyodide/pyodide/tree/0.28.3), e sua biblioteca padrão [CPython](https://docs.python.org/3.13/license.html). Os [avisos de terceiros](public/third-party.txt) acompanham o build.

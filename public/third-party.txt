@@ -1,0 +1,6 @@
+Pyodide 0.28.3 is distributed under the Mozilla Public License 2.0.
+License: https://github.com/pyodide/pyodide/blob/0.28.3/LICENSE
+Corresponding source: https://github.com/pyodide/pyodide/tree/0.28.3
+
+The bundled Python standard library is distributed under the Python Software Foundation License.
+License: https://docs.python.org/3.13/license.html

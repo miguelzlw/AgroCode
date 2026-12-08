@@ -1,0 +1,128 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Sprout, Square, Terminal, Wheat } from 'lucide-react';
+import { growStage, maturity, type FarmAction } from '../game/simulation/farm';
+import { repetition } from '../content/upgrades/tree';
+import { loadSave, writeSave } from '../persistence/save';
+import { buyRepetition } from '../progression/purchase';
+import type { Speed } from '../python/bridge';
+import { usePython } from '../python/usePython';
+import { FarmMap, type MapControls } from '../rendering/pixi/FarmMap';
+import { Manual } from '../ui/manual/Manual';
+import { UpgradeTree } from '../ui/upgrades/UpgradeTree';
+
+const speeds = [1, 2, 5] as const;
+const CodeEditor = lazy(async () => ({ default: (await import('../ui/editor/CodeEditor')).CodeEditor }));
+
+export function App() {
+  const [saved] = useState(loadSave);
+  const [farm, setFarm] = useState(saved.farm);
+  const [unlocked, setUnlocked] = useState(saved.unlocked);
+  const [code, setCode] = useState(saved.code);
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [viewLarge, setViewLarge] = useState(false);
+  const map = useRef<MapControls | null>(null);
+  const output = useRef<HTMLDivElement>(null);
+  const python = usePython(async (action: FarmAction, speed: Speed) => {
+    setFarm(action.state);
+    await map.current?.animate(action, speed);
+  });
+  const busy = python.activity !== 'idle';
+  const readyCount = farm.plots.filter((plot) => growStage(plot, farm.tick) === maturity).length;
+  const plantedCount = farm.plots.filter((plot) => plot !== null).length;
+  const latestLog = python.logs.at(-1);
+  const nextObjective = unlocked
+    ? plantedCount === farm.plots.length ? 'O terreno está cheio. Colha o trigo maduro para continuar.' : 'Use um laço para preencher os canteiros vazios.'
+    : farm.credits >= repetition.price ? 'Compre Repetição na árvore para liberar o comando while.' : 'Faça sua primeira colheita para liberar a repetição.';
+
+  useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
+  useEffect(() => {
+    if (consoleOpen && output.current) output.current.scrollTop = output.current.scrollHeight;
+  }, [consoleOpen, python.logs]);
+
+  function purchase() {
+    if (busy) return;
+    const updated = buyRepetition(farm, unlocked);
+    if (updated) {
+      setFarm(updated);
+      setUnlocked(true);
+    }
+  }
+
+  function run() {
+    python.run(code, farm, unlocked);
+  }
+
+  function useExample(example: string) {
+    setCode(example);
+    const target = document.getElementById('editor');
+    target?.scrollIntoView({ block: 'nearest' });
+    target?.querySelector<HTMLElement>('.cm-content')?.focus({ preventScroll: true });
+  }
+
+  return <>
+    <header className="site-header">
+      <div className="header-inner">
+        <a className="brand" href="#oficina"><span className="brand-icon"><Sprout size={23} strokeWidth={2.35} /></span><span>Horta de Sinal</span></a>
+        <nav className="nav-links" aria-label="Navegação da oficina">
+          <a className="nav-current" href="#oficina"><Grid2X2 size={14} /> Oficina</a>
+          <a href="#evolucao"><GitBranch size={15} /> Evolução</a>
+          <a href="#manual"><BookOpen size={15} /> Manual</a>
+        </nav>
+        <div className="credits" aria-label={`${farm.credits} créditos`}><Wheat size={18} /><strong>{farm.credits}</strong><span>créditos</span></div>
+      </div>
+    </header>
+
+    <main id="oficina" className="workspace mx-auto">
+      <div className="intro flex flex-wrap items-end justify-between gap-3">
+        <div><h1>Área de cultivo</h1><p>{nextObjective}</p></div>
+        <div className="stage-pill"><Sprout size={15} /> Etapa {unlocked ? '2' : '1'} de 2</div>
+      </div>
+
+      <div className={`workspace-grid ${viewLarge ? 'expanded-field' : ''}`}>
+        <section className="panel map-panel" aria-labelledby="map-title">
+          <div className="panel-header"><div className="pane-title"><Compass size={17} /><h2 id="map-title">Terreno</h2></div>
+            <div className="panel-tools"><span className="meta"><Grid2X2 size={13} /> 2 × 2</span><button className="icon-button" type="button" onClick={() => setViewLarge(!viewLarge)} aria-pressed={viewLarge} aria-label={viewLarge ? 'Restaurar tamanho do terreno' : 'Ampliar terreno'} title={viewLarge ? 'Restaurar tamanho' : 'Ampliar terreno'}><Expand size={16} /></button></div>
+          </div>
+          <div className="map-frame">
+            <FarmMap farm={farm} ref={map} />
+            <div className="drone-chip"><i /> <span>Drone ativo</span></div>
+            <div className="plot-chip">Canteiro {String(farm.position + 1).padStart(2, '0')}</div>
+          </div>
+          <div className="map-footer"><span><i className="legend-dot dot-empty" /> {4 - plantedCount} vazios</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount} crescendo</span><span><i className="legend-dot dot-ready" /> {readyCount} maduros</span></div>
+        </section>
+
+        <section className="panel editor-panel" id="editor" aria-labelledby="editor-title" onKeyDownCapture={(event) => {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); }
+        }}>
+          <div className="panel-header"><div className="pane-title"><Code2 size={18} /><h2 id="editor-title">Editor Python</h2></div>
+            <span className={`runtime ${python.runtime}`}><i />{python.runtime === 'ready' ? 'Python pronto' : python.runtime === 'loading' ? 'Iniciando Python' : 'Python indisponível'}</span>
+          </div>
+          <div className="filebar"><span><Code2 size={14} /> fazenda.py</span>{python.line !== null && <span className="active-line-text">Linha {python.line}</span>}</div>
+          <div className="code-area"><Suspense fallback={<p className="editor-loading">Carregando editor…</p>}>
+            <CodeEditor code={code} onChange={setCode} activeLine={python.line} errorLine={python.errorLine} busy={busy} />
+          </Suspense></div>
+          <div className="controls">
+            <button className="run-button" type="button" onClick={run} disabled={busy || python.runtime !== 'ready' || !code.trim()} title="Ctrl + Enter"><Play size={15} fill="currentColor" /> Executar</button>
+            <button className="stop-button" type="button" onClick={python.stop} disabled={python.activity !== 'running'}><Square size={13} /> Parar</button>
+            <div className="speed-options" aria-label="Velocidade de execução">
+              {speeds.map((speed) => <button key={speed} type="button" aria-pressed={python.speed === speed} onClick={() => python.changeSpeed(speed)}>{speed}×</button>)}
+            </div>
+          </div>
+          <div className={`terminal ${consoleOpen ? 'terminal-open' : ''}`}>
+            <button type="button" className="terminal-toggle" aria-expanded={consoleOpen} aria-controls="console-output" onClick={() => setConsoleOpen(!consoleOpen)}><Terminal size={14} /> Saída <ChevronRight size={13} /></button>
+            <span className={`terminal-summary ${latestLog?.kind ?? ''}`} role="status" title={latestLog?.text}>{latestLog?.text ?? 'Aguardando execução.'}</span>
+            <div className="console-output" id="console-output" hidden={!consoleOpen} ref={output}>
+              {python.logs.length === 0 ? <p>Aguardando execução.</p> : python.logs.map((log) => <p className={log.kind} key={log.id}>{log.text}</p>)}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div className="workspace-grid guides-grid">
+        <UpgradeTree unlocked={unlocked} credits={farm.credits} busy={busy} onBuy={purchase} />
+        <Manual unlocked={unlocked} busy={busy} onUse={useExample} />
+      </div>
+      <footer className="site-footer"><span><CircleDot size={13} /> Progresso salvo neste navegador</span><span>Horta de Sinal · MIT</span></footer>
+    </main>
+  </>;
+}

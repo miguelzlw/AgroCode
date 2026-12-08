@@ -1,0 +1,44 @@
+import { ArrowUpRight, BookOpen, Check, Copy, LockKeyhole } from 'lucide-react';
+import { useState } from 'react';
+import { lessons } from '../../content/manual/pt-BR/lessons';
+
+type Lesson = keyof typeof lessons;
+
+export function Manual({ unlocked, busy, onUse }: { unlocked: boolean; busy: boolean; onUse: (code: string) => void }) {
+  const [selected, setSelected] = useState<Lesson>('basics');
+  const [copyState, setCopyState] = useState<{ lesson: Lesson; status: 'copied' | 'error' }>();
+  const lesson = lessons[selected];
+  const copied = copyState?.lesson === selected && copyState.status === 'copied';
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(lesson.example);
+      setCopyState({ lesson: selected, status: 'copied' });
+    } catch {
+      setCopyState({ lesson: selected, status: 'error' });
+    }
+  }
+
+  return <section id="manual" className="panel bottom-panel" aria-labelledby="manual-title">
+    <div className="section-heading"><div className="section-icon"><BookOpen size={18} /></div><div>
+      <h2 id="manual-title">Manual de campo</h2>
+      <p>Exemplos para experimentar no editor.</p>
+    </div></div>
+    <div className="lesson-tabs" aria-label="Lições do manual">
+      <button type="button" aria-pressed={selected === 'basics'} onClick={() => setSelected('basics')}>{lessons.basics.tab}</button>
+      <button type="button" aria-pressed={selected === 'repetition'} disabled={!unlocked} onClick={() => setSelected('repetition')}>
+        {!unlocked && <LockKeyhole size={12} />}{lessons.repetition.tab}
+      </button>
+    </div>
+    <div className="lesson-body">
+      <h3>{lesson.title}</h3>
+      <p>{lesson.description}</p>
+      <pre><code>{lesson.example}</code></pre>
+      <div className="lesson-actions">
+        <button type="button" onClick={copy}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copiado' : 'Copiar'}</button>
+        <button type="button" disabled={busy} onClick={() => onUse(lesson.example)}>Usar no editor <ArrowUpRight size={15} /></button>
+      </div>
+      {copyState?.lesson === selected && copyState.status === 'error' && <p role="status">Selecione o código acima para copiá-lo.</p>}
+    </div>
+  </section>;
+}
