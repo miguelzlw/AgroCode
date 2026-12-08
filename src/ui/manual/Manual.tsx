@@ -5,8 +5,9 @@ import { upgrades, type UpgradeId } from '../../content/upgrades/tree';
 
 type Lesson = keyof typeof lessons;
 
-export const Manual = memo(function Manual({ unlocked, busy, onUse }: { unlocked: UpgradeId[]; busy: boolean; onUse: (code: string) => void }) {
-  const [selected, setSelected] = useState<Lesson>('basics');
+export const Manual = memo(function Manual({ unlocked, busy, selected, onSelect, onUse }: {
+  unlocked: UpgradeId[]; busy: boolean; selected: Lesson; onSelect: (lesson: Lesson) => void; onUse: (code: string) => void;
+}) {
   const [copyState, setCopyState] = useState<{ lesson: Lesson; status: 'copied' | 'error' }>();
   const lesson = lessons[selected];
   const copied = copyState?.lesson === selected && copyState.status === 'copied';
@@ -26,8 +27,8 @@ export const Manual = memo(function Manual({ unlocked, busy, onUse }: { unlocked
       <p>Exemplos para experimentar no editor.</p>
     </div></div>
     <div className="lesson-tabs" aria-label="Lições do manual">
-      <button type="button" aria-pressed={selected === 'basics'} onClick={() => setSelected('basics')}>{lessons.basics.tab}</button>
-      {upgrades.map(({ id }) => <button key={id} type="button" aria-pressed={selected === id} disabled={!unlocked.includes(id)} onClick={() => setSelected(id)}>
+      <button type="button" aria-pressed={selected === 'basics'} onClick={() => onSelect('basics')}>{lessons.basics.tab}</button>
+      {upgrades.map(({ id }) => <button key={id} type="button" aria-pressed={selected === id} disabled={!unlocked.includes(id)} onClick={() => onSelect(id)}>
         {!unlocked.includes(id) && <LockKeyhole size={12} />}{lessons[id].tab}
       </button>)}
     </div>

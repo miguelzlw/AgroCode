@@ -26,7 +26,11 @@ export const upgrades: Upgrade[] = [
   { id: 'iscas', name: 'Canteiro-isca', description: 'Proteja o terreno de corvos e pragas', price: 8, requires: 'quarentena', stage: 7 },
 ];
 
-export const totalStages = Math.max(...upgrades.map(({ stage }) => stage));
+export const stageTitles = [
+  'Primeira colheita', 'Volta automática', 'Colher na hora certa', 'Talhões maiores',
+  'Rotinas reutilizáveis', 'Primeira defesa', 'Defesa avançada',
+] as const;
+export const totalStages = stageTitles.length;
 
 export function progressionStage(unlocked: UpgradeId[]) {
   return upgrades.reduce((stage, upgrade) => upgrade.id !== 'motor' && unlocked.includes(upgrade.id) ? Math.max(stage, upgrade.stage) : stage, 1);

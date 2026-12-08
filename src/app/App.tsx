@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Radar, Shield, Sprout, Square, Terminal, Wheat } from 'lucide-react';
 import { isHarvestable, type FarmAction } from '../game/simulation/farm';
 import { intruderNames } from '../game/defense/perimeter';
-import { progressionStage, totalStages, upgrades, type Upgrade } from '../content/upgrades/tree';
+import { progressionStage, totalStages, upgrades, type Upgrade, type UpgradeId } from '../content/upgrades/tree';
 import { loadSave, writeSave } from '../persistence/save';
 import { buyUpgrade, canBuyUpgrade } from '../progression/purchase';
 import type { Speed } from '../python/bridge';
@@ -13,6 +13,7 @@ import { UpgradeTree } from '../ui/upgrades/UpgradeTree';
 
 const speeds = [1, 2, 5] as const;
 const CodeEditor = lazy(async () => ({ default: (await import('../ui/editor/CodeEditor')).CodeEditor }));
+const quantity = (value: number, singular: string, plural: string) => `${value} ${value === 1 ? singular : plural}`;
 
 export function App() {
   const [saved] = useState(loadSave);
@@ -22,7 +23,9 @@ export function App() {
   const [code, setCode] = useState(saved.code);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [viewLarge, setViewLarge] = useState(false);
+  const [lesson, setLesson] = useState<'basics' | UpgradeId>('basics');
   const map = useRef<MapControls | null>(null);
+  const mapPanel = useRef<HTMLElement | null>(null);
   const output = useRef<HTMLDivElement>(null);
   const python = usePython(async (action: FarmAction, speed: Speed) => {
     latestFarm.current = action.state;
@@ -35,6 +38,7 @@ export function App() {
   const plantedCount = farm.plots.filter((plot) => plot !== null).length;
   const compromisedCount = farm.plots.filter((plot) => plot?.compromised).length;
   const latestLog = python.logs.at(-1);
+  const sourceLines = useMemo(() => code.split('\n'), [code]);
   const nextUpgrade = upgrades.find((upgrade) => upgrade.id !== 'motor' && canBuyUpgrade(upgrade, unlocked, farm.credits));
   const stage = progressionStage(unlocked);
   let nextObjective = 'Faça sua primeira colheita para liberar a repetição.';
@@ -47,7 +51,9 @@ export function App() {
   if (stage >= 6) nextObjective = unlocked.includes('cerca')
     ? 'Use o sensor para ligar a cerca no setor da aproximação.' : 'Consulte o manual do sensor e prepare a cerca de pulso.';
   if (stage >= 7) nextObjective = 'Confira a integridade dos lotes antes de plantar.';
-  if (unlocked.includes('iscas')) nextObjective = 'Combine cercas e iscas conforme a espécie indicada pelo sensor.';
+  if (unlocked.includes('iscas')) nextObjective = farm.perimeter?.blocked && farm.perimeter.captured && farm.seedLab?.quarantined
+    ? 'Você testou cercas, iscas e quarentena. Ajuste suas rondas e siga cultivando.'
+    : 'Combine cercas e iscas conforme a espécie indicada pelo sensor.';
   if (nextUpgrade) nextObjective = `Compre ${nextUpgrade.name} na árvore para avançar.`;
 
   useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
@@ -64,11 +70,14 @@ export function App() {
       latestFarm.current = updated.farm;
       setFarm(updated.farm);
       setUnlocked(updated.unlocked);
+      setLesson(upgrade.id);
     }
   }, [busy, unlocked]);
 
   function run() {
+    if (busy || python.runtime !== 'ready' || !code.trim()) return;
     python.run(code, farm, unlocked);
+    if (window.matchMedia('(max-width: 720px)').matches) mapPanel.current?.scrollIntoView({ block: 'start' });
   }
 
   const useExample = useCallback((example: string) => {
@@ -87,7 +96,7 @@ export function App() {
           <a href="#evolucao"><GitBranch size={15} /> Evolução</a>
           <a href="#manual"><BookOpen size={15} /> Manual</a>
         </nav>
-        <div className="credits" aria-label={`${farm.credits} créditos`}><Wheat size={18} /><strong>{farm.credits}</strong><span>créditos</span></div>
+        <div className="credits" aria-label={quantity(farm.credits, 'crédito', 'créditos')}><Wheat size={18} /><strong>{farm.credits}</strong><span>{farm.credits === 1 ? 'crédito' : 'créditos'}</span></div>
       </div>
     </header>
 
@@ -98,7 +107,7 @@ export function App() {
       </div>
 
       <div className={`workspace-grid ${viewLarge ? 'expanded-field' : ''}`}>
-        <section className="panel map-panel" aria-labelledby="map-title">
+        <section className="panel map-panel" ref={mapPanel} aria-labelledby="map-title">
           <div className="panel-header"><div className="pane-title"><Compass size={17} /><h2 id="map-title">Terreno</h2></div>
             <div className="panel-tools"><span className="meta"><Grid2X2 size={13} /> {farm.size} × {farm.size}</span><button className="icon-button" type="button" onClick={() => setViewLarge(!viewLarge)} aria-pressed={viewLarge} aria-label={viewLarge ? 'Restaurar tamanho do terreno' : 'Ampliar terreno'} title={viewLarge ? 'Restaurar tamanho' : 'Ampliar terreno'}><Expand size={16} /></button></div>
           </div>
@@ -111,11 +120,15 @@ export function App() {
             </div>}
             <div className="plot-chip">Canteiro {String(farm.position + 1).padStart(2, '0')}</div>
           </div>
-          <div className="map-footer"><span><i className="legend-dot dot-empty" /> {farm.plots.length - plantedCount} vazios</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount - compromisedCount} crescendo</span><span><i className="legend-dot dot-ready" /> {readyCount} maduros</span>
-            {compromisedCount > 0 && <span><i className="legend-dot dot-compromised" /> {compromisedCount} contaminados</span>}</div>
-          {farm.perimeter && <div className="defense-footer"><span><Shield size={13} /> {farm.perimeter.blocked} bloqueios</span><span>{farm.perimeter.lost} colheitas perdidas</span>
-            {farm.perimeter.baitReady && <span>{farm.perimeter.captured} capturas na isca</span>}
-            {farm.seedLab && <span>{farm.seedLab.quarantined} lotes isolados</span>}</div>}
+          {busy && <div className="mobile-execution">
+            <span>{python.line === null ? 'Executando…' : `Linha ${python.line}`} {python.line !== null && <code>{sourceLines[python.line - 1]?.trim()}</code>}</span>
+            <button type="button" onClick={python.stop} disabled={python.activity !== 'running'} aria-label="Parar execução no mapa"><Square size={12} /> Parar</button>
+          </div>}
+          <div className="map-footer"><span><i className="legend-dot dot-empty" /> {quantity(farm.plots.length - plantedCount, 'vazio', 'vazios')}</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount - compromisedCount} crescendo</span><span><i className="legend-dot dot-ready" /> {quantity(readyCount, 'maduro', 'maduros')}</span>
+            {compromisedCount > 0 && <span><i className="legend-dot dot-compromised" /> {quantity(compromisedCount, 'contaminado', 'contaminados')}</span>}</div>
+          {farm.perimeter && <div className="defense-footer"><span><Shield size={13} /> {quantity(farm.perimeter.blocked, 'bloqueio', 'bloqueios')}</span><span>{quantity(farm.perimeter.lost, 'colheita perdida', 'colheitas perdidas')}</span>
+            {farm.perimeter.baitReady && <span>{quantity(farm.perimeter.captured, 'captura na isca', 'capturas na isca')}</span>}
+            {farm.seedLab && <span>{quantity(farm.seedLab.quarantined, 'lote isolado', 'lotes isolados')}</span>}</div>}
         </section>
 
         <section className="panel editor-panel" id="editor" aria-labelledby="editor-title" onKeyDownCapture={(event) => {
@@ -146,8 +159,8 @@ export function App() {
       </div>
 
       <div className="workspace-grid guides-grid">
-        <UpgradeTree unlocked={unlocked} credits={farm.credits} busy={busy} onBuy={purchase} />
-        <Manual unlocked={unlocked} busy={busy} onUse={useExample} />
+        <UpgradeTree unlocked={unlocked} credits={farm.credits} busy={busy} onBuy={purchase} onRead={setLesson} />
+        <Manual unlocked={unlocked} busy={busy} selected={lesson} onSelect={setLesson} onUse={useExample} />
       </div>
       <footer className="site-footer"><span><CircleDot size={13} /> Progresso salvo neste navegador</span><span>Horta de Sinal · MIT</span></footer>
     </main>
