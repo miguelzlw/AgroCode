@@ -39,6 +39,8 @@ Com **Sensor de perímetro** e **Cerca de pulso**, a fazenda recebe raposas simu
 
 **Quarentena** introduz a verificação de integridade. `escanear_semente("feijao")` mostra o SHA-256 esperado e o encontrado para um lote fictício. Use `quarentenar_semente()` para separar um lote alterado ou `isolar_canteiro()` para limpar um cultivo já contaminado.
 
+**Canteiro-isca** libera `criar_isca("norte")`. Corvos passam por cima das cercas e pragas contaminam canteiros saudáveis. Uma isca no setor certo retém a ameaça para observação e ilustra o conceito de *honeypot*.
+
 Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
 
 ## Estrutura e contribuição

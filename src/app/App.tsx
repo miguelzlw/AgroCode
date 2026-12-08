@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Radar, Shield, Sprout, Square, Terminal, Wheat } from 'lucide-react';
 import { isHarvestable, type FarmAction } from '../game/simulation/farm';
+import { intruderNames } from '../game/defense/perimeter';
 import { progressionStage, totalStages, upgrades, type Upgrade } from '../content/upgrades/tree';
 import { loadSave, writeSave } from '../persistence/save';
 import { buyUpgrade, canBuyUpgrade } from '../progression/purchase';
@@ -44,6 +45,7 @@ export function App() {
   if (stage >= 6) nextObjective = unlocked.includes('cerca')
     ? 'Use o sensor para ligar a cerca no setor da aproximação.' : 'Consulte o manual do sensor e prepare a cerca de pulso.';
   if (stage >= 7) nextObjective = 'Confira a integridade dos lotes antes de plantar.';
+  if (unlocked.includes('iscas')) nextObjective = 'Combine cercas e iscas conforme a espécie indicada pelo sensor.';
   if (nextUpgrade) nextObjective = `Compre ${nextUpgrade.name} na árvore para avançar.`;
 
   useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
@@ -100,13 +102,15 @@ export function App() {
             <FarmMap key={farm.size} farm={farm} ref={map} />
             <div className="drone-chip"><i /> <span>Drone ativo</span></div>
             {farm.perimeter && <div className={`defense-chip ${farm.perimeter.intruder ? 'has-intruder' : ''}`} aria-live="polite">
-              <Radar size={14} />{farm.perimeter.intruder ? `Raposa · setor ${farm.perimeter.intruder.side}` : farm.perimeter.fence ? `Cerca · setor ${farm.perimeter.fence.side}` : 'Perímetro monitorado'}
+              <Radar size={14} />{farm.perimeter.intruder ? `${intruderNames[farm.perimeter.intruder.kind]} · setor ${farm.perimeter.intruder.side}`
+                : farm.perimeter.bait ? `Isca · setor ${farm.perimeter.bait.side}` : farm.perimeter.fence ? `Cerca · setor ${farm.perimeter.fence.side}` : 'Perímetro monitorado'}
             </div>}
             <div className="plot-chip">Canteiro {String(farm.position + 1).padStart(2, '0')}</div>
           </div>
           <div className="map-footer"><span><i className="legend-dot dot-empty" /> {farm.plots.length - plantedCount} vazios</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount - compromisedCount} crescendo</span><span><i className="legend-dot dot-ready" /> {readyCount} maduros</span>
             {compromisedCount > 0 && <span><i className="legend-dot dot-compromised" /> {compromisedCount} contaminados</span>}</div>
           {farm.perimeter && <div className="defense-footer"><span><Shield size={13} /> {farm.perimeter.blocked} bloqueios</span><span>{farm.perimeter.lost} colheitas perdidas</span>
+            {farm.perimeter.baitReady && <span>{farm.perimeter.captured} capturas na isca</span>}
             {farm.seedLab && <span>{farm.seedLab.quarantined} lotes isolados</span>}</div>}
         </section>
 

@@ -1,5 +1,5 @@
 import type { Upgrade, UpgradeId } from '../content/upgrades/tree';
-import { introducePerimeter } from '../game/defense/perimeter';
+import { introducePerimeter, unlockBait } from '../game/defense/perimeter';
 import { newSeedLab } from '../game/defense/seedLab';
 import { expandFarm, type Farm } from '../game/simulation/farm';
 
@@ -14,5 +14,6 @@ export function buyUpgrade(upgrade: Upgrade, farm: Farm, unlocked: UpgradeId[]) 
   if (upgrade.id === 'expansao') updated = expandFarm(farm);
   if (upgrade.id === 'sensor' || upgrade.id === 'cerca') updated = introducePerimeter(farm, upgrade.id === 'cerca');
   if (upgrade.id === 'quarentena') updated = { ...farm, seedLab: newSeedLab() };
+  if (upgrade.id === 'iscas') updated = unlockBait(farm);
   return { farm: { ...updated, credits: updated.credits - upgrade.price }, unlocked: [...unlocked, upgrade.id] };
 }

@@ -71,8 +71,9 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
         log(data.message);
       } else if (data.type === 'action') {
         setLine(data.action.line);
-        log(data.action.message, data.action.success ? data.action.command === 'colher' ? 'good' : 'info' : 'warn');
-        if (data.action.signal) log(data.action.signal.message, data.action.signal.kind === 'bloqueio' ? 'good' : 'warn');
+        const badSeed = data.action.command === 'plantar' && data.action.state.plots[data.action.state.position]?.compromised;
+        log(data.action.message, data.action.success && !badSeed ? data.action.command === 'colher' ? 'good' : 'info' : 'warn');
+        if (data.action.signal) log(data.action.signal.message, ['bloqueio', 'captura'].includes(data.action.signal.kind) ? 'good' : 'warn');
         try {
           await handleAction.current(data.action, currentSpeed.current);
         } finally {

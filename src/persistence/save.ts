@@ -1,7 +1,7 @@
 import { newFarm, type Farm, type Plot } from '../game/simulation/farm';
 import { firstProgram } from '../content/manual/pt-BR/lessons';
 import { upgrades, type UpgradeId } from '../content/upgrades/tree';
-import { introducePerimeter, restorePerimeter } from '../game/defense/perimeter';
+import { introducePerimeter, restorePerimeter, unlockBait } from '../game/defense/perimeter';
 import { newSeedLab, restoreSeedLab } from '../game/defense/seedLab';
 
 type Save = { farm: Farm; unlocked: UpgradeId[]; code: string };
@@ -45,7 +45,7 @@ export function loadSave(): Save {
         }
         const restored = unlocked.includes('sensor') ? introducePerimeter(farm, unlocked.includes('cerca')) : farm;
         if (unlocked.includes('quarentena') && !restored.seedLab) restored.seedLab = newSeedLab();
-        return { farm: restored, code: save.code, unlocked };
+        return { farm: unlocked.includes('iscas') ? unlockBait(restored) : restored, code: save.code, unlocked };
       }
     }
   } catch {

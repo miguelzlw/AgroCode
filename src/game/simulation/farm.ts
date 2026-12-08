@@ -1,4 +1,4 @@
-import { advancePerimeter, armFence, scanPerimeter, type Perimeter, type Signal } from '../defense/perimeter';
+import { advancePerimeter, armBait, armFence, scanPerimeter, type Perimeter, type Signal } from '../defense/perimeter';
 import { inspectSeed, isSeedCompromised, type SeedLab } from '../defense/seedLab';
 import { fieldRoute, isDirection, moves, type FieldSize } from './field';
 
@@ -11,7 +11,7 @@ export const crops = {
 export type Crop = keyof typeof crops;
 export type Plot = { crop: Crop; plantedAt: number; companion?: boolean; compromised?: boolean };
 
-export type Command = 'mover' | 'plantar' | 'colher' | 'ativar_cerca' | 'quarentenar_semente' | 'isolar_canteiro';
+export type Command = 'mover' | 'plantar' | 'colher' | 'ativar_cerca' | 'quarentenar_semente' | 'isolar_canteiro' | 'criar_isca';
 export type Farm = {
   size: FieldSize; position: number; tick: number; plots: (Plot | null)[]; credits: number; harvested: number;
   perimeter?: Perimeter; seedLab?: SeedLab;
@@ -138,6 +138,13 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
       success = perimeter !== null;
       if (perimeter) state.perimeter = perimeter;
       message = success ? `Cerca ${argument} ligada.` : 'Escolha um setor válido com a cerca desbloqueada.';
+      break;
+    }
+    case 'criar_isca': {
+      const perimeter = armBait(farm.perimeter, argument, farm.tick);
+      success = perimeter !== null;
+      if (perimeter) state.perimeter = perimeter;
+      message = success ? `Isca preparada no setor ${argument}.` : 'Escolha um setor válido com o canteiro-isca desbloqueado.';
       break;
     }
     case 'quarentenar_semente': {

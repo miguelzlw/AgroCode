@@ -5,7 +5,7 @@ import { upgrades } from '../src/content/upgrades/tree';
 import { applyCommand, fieldRoute, growStage, maturity, newFarm } from '../src/game/simulation/farm';
 import { loadSave } from '../src/persistence/save';
 import { buyUpgrade } from '../src/progression/purchase';
-import { introducePerimeter, scanPerimeter } from '../src/game/defense/perimeter';
+import { introducePerimeter, scanPerimeter, unlockBait } from '../src/game/defense/perimeter';
 import { inspectSeed, newSeedLab } from '../src/game/defense/seedLab';
 
 test('upgrades debit only once and require their parents', () => {
@@ -76,7 +76,7 @@ test('the first fox can be detected, filtered by sector or allowed to take one c
     return state;
   };
   const alert = advance(farm, 2);
-  assert.deepEqual(scanPerimeter(alert), { detectado: true, setor: 'leste', especie: 'raposa', passos: 3, bloqueios: 0, perdas: 0 });
+  assert.deepEqual(scanPerimeter(alert), { detectado: true, setor: 'leste', especie: 'raposa', passos: 3, bloqueios: 0, perdas: 0, capturas: 0, contaminacoes: 0 });
   const guarded = applyCommand(alert, 'ativar_cerca', 5, 'leste').state;
   const outcome = advance(guarded, 2);
   assert.equal(outcome.perimeter?.blocked, 1);
@@ -103,4 +103,23 @@ test('seed fingerprints match the fictional payloads and inspection has no cost'
   const good = inspectSeed(isolated.seedLab, 'trigo');
   assert.equal(good.hash_encontrado, good.hash_esperado);
   assert.equal(applyCommand(isolated, 'quarentenar_semente', 2).success, false);
+});
+
+test('a crow bypasses a sector fence while bait captures it and a pest can contaminate', () => {
+  const farm = unlockBait(newFarm());
+  assert.ok(farm.perimeter);
+  const activeCrow = { ...farm, perimeter: { ...farm.perimeter, intruder: { side: 'norte', kind: 'corvo', arrivesAt: 2 } as const } };
+  const fenced = applyCommand(activeCrow, 'ativar_cerca', 1, 'norte').state;
+  const lost = applyCommand(fenced, 'mover', 2).state;
+  assert.equal(lost.perimeter?.blocked, 0);
+  assert.equal(lost.perimeter?.lost, 1);
+  const bait = applyCommand(activeCrow, 'criar_isca', 1, 'norte').state;
+  const captured = applyCommand(bait, 'mover', 2).state;
+  assert.equal(captured.perimeter?.captured, 1);
+  assert.equal(captured.perimeter?.bait, null);
+  assert.equal(captured.perimeter?.lost, 0);
+  const pest = { ...farm, perimeter: { ...farm.perimeter, intruder: { side: 'leste', kind: 'praga', arrivesAt: 1 } as const } };
+  const contaminated = applyCommand(pest, 'mover', 1).state;
+  assert.equal(contaminated.perimeter?.contaminated, 1);
+  assert.equal(contaminated.plots.filter((plot) => plot?.compromised).length, 1);
 });

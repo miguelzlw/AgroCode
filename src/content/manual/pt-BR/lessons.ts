@@ -87,4 +87,11 @@ export const lessons: Record<'basics' | UpgradeId, Lesson> = {
     note: 'Um hash resume o conteúdo de dados. Compará-lo com um hash obtido de uma fonte confiável ajuda a detectar alterações. A quarentena separa o item para impedir que ele afete outros recursos.',
     example: 'for setor in range(lado_terreno()):\n    if canteiro_contaminado():\n        isolar_canteiro()\n    if pode_colher():\n        colher()\n    if canteiro_vazio():\n        lote = escanear_semente("feijao")\n        if lote["hash_encontrado"] != lote["hash_esperado"]:\n            quarentenar_semente()\n        plantar("feijao")\n    mover()',
   },
+  iscas: {
+    tab: 'Iscas',
+    title: 'Observe invasores com um canteiro-isca',
+    description: 'O corvo passa sobre a cerca. Posicione uma isca no setor que o sensor indicar para atraí-lo. Pragas que atravessam o perímetro contaminam um canteiro saudável.',
+    note: 'Um honeypot é um recurso-isca monitorado. Quando alguém interage com ele, a equipe registra atividade para investigação. No jogo, a isca protege um setor por até seis ações seguintes ou até a primeira captura.',
+    example: 'for passo in range(27):\n    if detectar_invasor():\n        alerta = escanear_terreno()\n        if alerta["especie"] == "raposa":\n            ativar_cerca(alerta["setor"])\n        else:\n            criar_isca(alerta["setor"])\n    mover()',
+  },
 };

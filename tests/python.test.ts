@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 import { loadPyodide } from 'pyodide';
 import { lessons } from '../src/content/manual/pt-BR/lessons';
-import { introducePerimeter } from '../src/game/defense/perimeter';
+import { introducePerimeter, unlockBait } from '../src/game/defense/perimeter';
 import { newSeedLab } from '../src/game/defense/seedLab';
 import { applyCommand, expandFarm, newFarm, readFarm, type Command, type Farm, type FarmAction } from '../src/game/simulation/farm';
 
@@ -136,4 +136,15 @@ test('the quarantine lesson compares SHA-256 values before using a new lot', () 
   assert.equal(unsafe.actions[0].state.plots[0].compromised, true);
   assert.equal(unsafe.farm.seedLab.isolated, 1);
   assert.equal(unsafe.farm.plots[0].compromised, undefined);
+});
+
+test('a combined patrol blocks foxes and observes crows and pests in bait plots', () => {
+  const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes', 'sensor', 'cerca', 'quarentena', 'iscas'];
+  const farm = unlockBait({ ...expandFarm(newFarm()), seedLab: newSeedLab() });
+  const patrol = execute(lessons.iscas.example, unlocked, farm);
+  assert.equal(patrol.status, 'finished', patrol.message);
+  assert.ok(patrol.farm.perimeter.blocked > 0);
+  assert.ok(patrol.farm.perimeter.captured >= 2);
+  assert.equal(patrol.farm.perimeter.lost, 0);
+  assert.equal(patrol.farm.perimeter.contaminated, 0);
 });

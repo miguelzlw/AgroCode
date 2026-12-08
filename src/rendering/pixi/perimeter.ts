@@ -37,15 +37,49 @@ function foxArt() {
   return fox;
 }
 
+function crowArt() {
+  const bird = new Graphics();
+  bird.ellipse(-1, 3, 11, 6).fill({ color: 0x1b2130, alpha: 0.5 });
+  bird.poly([17, 0, 7, -4, 0, -15, -7, -11, -3, -4, -17, -3,
+    -17, 3, -3, 4, -7, 11, 0, 15, 7, 4])
+    .fill(0x263447).stroke({ width: 1.4, color: 0x9edbe6, join: 'round' });
+  bird.circle(7, 0, 3.8).fill(0x3f5364);
+  bird.poly([10, -1.5, 17, 0, 10, 2]).fill(0xdaad75);
+  bird.circle(8, -1, 1).fill(0xe3ffff);
+  return bird;
+}
+
+function pestArt() {
+  const pest = new Graphics();
+  pest.ellipse(0, 3, 13, 7).fill({ color: 0x352536, alpha: 0.56 });
+  for (const x of [-6, 0, 6]) {
+    pest.moveTo(x - 2, -2).lineTo(x, -9).lineTo(x + 3, -10).stroke({ width: 1.4, color: 0xecacda, cap: 'round' });
+    pest.moveTo(x - 2, 2).lineTo(x, 8).lineTo(x + 3, 9).stroke({ width: 1.4, color: 0xecacda, cap: 'round' });
+  }
+  pest.ellipse(-3, 0, 8.2, 5.4).fill(0x885284).stroke({ width: 1.3, color: 0xedb5e3 });
+  pest.circle(6, 0, 4).fill(0xba75ac);
+  pest.circle(7, -1.2, 0.95).fill(0xffd9eb);
+  return pest;
+}
+
+function baitArt() {
+  const bait = new Graphics().roundRect(-11, -11, 22, 22, 5).fill({ color: 0x1e4a3a, alpha: 0.78 })
+    .stroke({ width: 1.4, color: 0x9febaa });
+  bait.roundRect(-6, -6, 12, 12, 3).fill(0x587959);
+  for (const [x, y] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) bait.circle(x, y, 1.5).fill(0xebd48e);
+  return bait;
+}
+
 export function makePerimeterLayer() {
   const layer = new Container();
   const fences = new Map(sides.map((side) => [side, fenceArt(side)]));
   const radar = new Graphics().circle(0, 0, 1).stroke({ width: 0.05, color: 0x81f8d7, alpha: 0.8 });
   const ping = new Graphics().circle(0, 0, 1).stroke({ width: 0.09, color: 0xffb170 });
-  const fox = foxArt();
+  const animals = { raposa: foxArt(), corvo: crowArt(), praga: pestArt() };
+  const bait = baitArt();
   const sparks = Array.from({ length: 9 }, () => new Graphics().roundRect(-1.7, -1, 3.4, 2, 0.65).fill(0xcafffb));
   radar.position.set(center.x, center.y);
-  layer.addChild(radar, ...fences.values(), fox, ping, ...sparks);
+  layer.addChild(radar, ...fences.values(), bait, ...Object.values(animals), ping, ...sparks);
 
   function draw(farm: Farm, previous = farm, progress = 1, reduced = false) {
     const perimeter = farm.perimeter;
@@ -59,27 +93,36 @@ export function makePerimeterLayer() {
     }
     radar.scale.set(35 + (reduced ? 0 : progress * 90));
     radar.alpha = 0.34 - (reduced ? 0 : progress * 0.22);
+    bait.visible = Boolean(perimeter.bait);
+    if (perimeter.bait) {
+      const edge = points[perimeter.bait.side];
+      const [dx, dy] = moves[perimeter.bait.side];
+      bait.position.set(edge.x - dx * 10, edge.y - dy * 10);
+    }
 
     const approaching = perimeter.intruder;
     const departing = !approaching && progress < 1 ? before?.intruder : null;
     const animal = approaching ?? departing;
-    fox.visible = Boolean(animal);
+    for (const [kind, sprite] of Object.entries(animals)) sprite.visible = animal?.kind === kind;
     ping.visible = Boolean(approaching);
     if (animal) {
+      const sprite = animals[animal.kind];
       const [dx, dy] = moves[animal.side];
       const edge = points[animal.side];
       const visualTick = previous.tick + (farm.tick - previous.tick) * progress;
       const gap = Math.min(22, Math.max(1, (animal.arrivesAt - visualTick) * 7));
-      fox.position.set(edge.x + dx * gap, edge.y + dy * gap - (reduced ? 0 : beat * 2));
-      fox.rotation = Math.atan2(-dy, -dx);
-      fox.alpha = departing ? 1 - progress : 1;
-      ping.position.copyFrom(fox.position);
+      sprite.position.set(edge.x + dx * gap, edge.y + dy * gap - beat * 2);
+      sprite.rotation = Math.atan2(-dy, -dx);
+      sprite.alpha = departing ? 1 - progress : 1;
+      if (animal.kind === 'corvo') sprite.scale.y = 1 - beat * 0.22;
+      ping.position.copyFrom(sprite.position);
       ping.scale.set(16 + (reduced ? 0 : progress * 10));
       ping.alpha = 0.56 - (reduced ? 0 : progress * 0.32);
     }
 
     const signal = perimeter.signal;
-    const showSparks = !reduced && progress < 1 && signal?.kind === 'bloqueio' && signal.tick !== before?.signal?.tick;
+    const showSparks = !reduced && progress < 1 && signal && (signal.kind === 'bloqueio' || signal.kind === 'captura')
+      && signal.tick !== before?.signal?.tick;
     sparks.forEach((spark, index) => {
       spark.visible = Boolean(showSparks);
       if (!showSparks) return;
@@ -89,6 +132,7 @@ export function makePerimeterLayer() {
       spark.position.set(point.x + Math.cos(angle) * radius, point.y + Math.sin(angle) * radius);
       spark.rotation = angle;
       spark.alpha = 1 - progress;
+      spark.tint = signal.kind === 'captura' ? 0xdbf6a0 : 0xffffff;
     });
   }
 

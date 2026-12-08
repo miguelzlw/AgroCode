@@ -4,7 +4,7 @@ import operator
 import reprlib
 import sys
 
-COMMANDS = frozenset(("mover", "plantar", "colher", "ativar_cerca", "quarentenar_semente", "isolar_canteiro"))
+COMMANDS = frozenset(("mover", "plantar", "colher", "ativar_cerca", "quarentenar_semente", "isolar_canteiro", "criar_isca"))
 QUERIES = {
     "tem_canteiros_vazios": "repeticao",
     "pode_colher": "variaveis",
@@ -18,10 +18,10 @@ QUERIES = {
 UPGRADE_NAMES = {"repeticao": "Repetição", "variaveis": "Variáveis", "decisoes": "Decisões",
                  "percurso": "Percurso contado", "expansao": "Expansão", "listas": "Listas",
                  "dicionarios": "Dicionários", "funcoes": "Funções", "sensor": "Sensor de perímetro",
-                 "cerca": "Cerca de pulso", "quarentena": "Quarentena"}
+                 "cerca": "Cerca de pulso", "quarentena": "Quarentena", "iscas": "Canteiro-isca"}
 BUILTINS = {"print": "variaveis", "range": "percurso", "len": "listas"}
-COMMAND_ARGUMENTS = {"mover": "percurso", "plantar": "expansao", "ativar_cerca": "cerca"}
-COMMAND_LEVEL = {"ativar_cerca": "cerca", "quarentenar_semente": "quarentena", "isolar_canteiro": "quarentena"}
+COMMAND_ARGUMENTS = {"mover": "percurso", "plantar": "expansao", "ativar_cerca": "cerca", "criar_isca": "iscas"}
+COMMAND_LEVEL = {"ativar_cerca": "cerca", "quarentenar_semente": "quarentena", "isolar_canteiro": "quarentena", "criar_isca": "iscas"}
 FILENAME = "fazenda.py"
 
 
@@ -64,8 +64,8 @@ def validate(tree, unlocked):
                 raise LessonError(node.lineno, "Use os comandos liberados no Manual.")
             if name in COMMAND_LEVEL:
                 require(COMMAND_LEVEL[name], unlocked, node.lineno)
-            if name == "ativar_cerca" and not node.args:
-                raise LessonError(node.lineno, "Indique um setor, como ativar_cerca(\"leste\").")
+            if name in ("ativar_cerca", "criar_isca") and not node.args:
+                raise LessonError(node.lineno, f'Indique um setor, como {name}("leste").')
             if name in COMMAND_ARGUMENTS and len(node.args) == 1 and not node.keywords:
                 require(COMMAND_ARGUMENTS[name], unlocked, node.lineno)
             elif node.args or node.keywords:
