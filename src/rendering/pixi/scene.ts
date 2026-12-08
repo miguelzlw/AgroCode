@@ -1,6 +1,7 @@
 import { Application, Container, Graphics, Rectangle, Sprite, Text } from 'pixi.js';
 import { fieldRoute, growStage, type Farm, type FarmAction } from '../../game/simulation/farm';
 import { drawBeans, drawDrone, drawSoil, drawTerrain, drawWheat, worldSize } from './art';
+import { makePerimeterLayer } from './perimeter';
 
 type Effect = { graphic: Graphics; x: number; y: number; vx: number; vy: number };
 const colors = [0xf9d782, 0xffbd65, 0xe0f9a6, 0xffeb98];
@@ -41,6 +42,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
   const terrain = new Container();
   const farmland = new Container();
   const particles = new Container();
+  const perimeter = makePerimeterLayer();
   const trail = new Container();
   const trailDots = Array.from({ length: 8 }, (_, index) => new Graphics()
     .circle(0, 0, 4 * (1 - (index + 1) / 10)).fill(0xb6f7a9));
@@ -87,7 +89,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
   terrainTexture.destroy(true);
   terrain.destroy({ children: true });
   host.append(backdrop, app.canvas);
-  world.addChild(farmland, selection, trail, flyers, particles);
+  world.addChild(farmland, perimeter.layer, selection, trail, flyers, particles);
   app.stage.addChild(world);
 
   function resize() {
@@ -147,6 +149,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
     transition = undefined;
     clearEffects();
     syncPlots(1);
+    perimeter.draw(farm, farm, 1, reducedMotion.matches);
     const position = plotPoints[farm.position];
     flyers.position.set(position.x, position.y - 8);
     selection.position.set(position.x, position.y);
@@ -219,6 +222,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
       });
     }
     syncPlots(p, start);
+    perimeter.draw(farm, start, p, reduced);
     pulse?.scale.set(1 + p * 3);
     if (pulse) pulse.alpha = (1 - p) * 0.9;
     for (const { graphic, x, y, vx, vy } of effects) {
@@ -236,6 +240,10 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
 
   return {
     animate,
+    sync(next: Farm) {
+      farm = next;
+      finish();
+    },
     destroy() {
       observer.disconnect();
       finish();

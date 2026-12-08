@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import type { Farm, FarmAction } from '../../game/simulation/farm';
 import type { createFarmScene } from './scene';
 
-export type MapControls = { animate(action: FarmAction, speed: number): Promise<void> };
+export type MapControls = { animate(action: FarmAction, speed: number): Promise<void>; sync(farm: Farm): void };
 
 export function FarmMap({ farm, ref }: { farm: Farm; ref: Ref<MapControls> }) {
   const host = useRef<HTMLDivElement>(null);
@@ -16,6 +16,10 @@ export function FarmMap({ farm, ref }: { farm: Farm; ref: Ref<MapControls> }) {
       latest.current = action.state;
       return scene.current?.animate(action, speed) ?? new Promise((resolve) => setTimeout(resolve, 350 / speed));
     },
+    sync(next) {
+      latest.current = next;
+      scene.current?.sync(next);
+    },
   }), []);
 
   useEffect(() => {
@@ -25,6 +29,7 @@ export function FarmMap({ farm, ref }: { farm: Farm; ref: Ref<MapControls> }) {
     void import('./scene').then(({ createFarmScene }) => createFarmScene(element, latest.current)).then((created) => {
       if (active) {
         scene.current = created;
+        created.sync(latest.current);
         setReady(true);
       } else {
         created.destroy();

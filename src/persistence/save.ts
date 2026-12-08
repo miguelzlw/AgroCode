@@ -1,6 +1,7 @@
 import { newFarm, type Farm, type Plot } from '../game/simulation/farm';
 import { firstProgram } from '../content/manual/pt-BR/lessons';
 import { upgrades, type UpgradeId } from '../content/upgrades/tree';
+import { introducePerimeter, restorePerimeter } from '../game/defense/perimeter';
 
 type Save = { farm: Farm; unlocked: UpgradeId[]; code: string };
 const key = 'horta-de-sinal.v1';
@@ -18,13 +19,14 @@ function readPlot(raw: unknown, tick: number, size: Farm['size']): Plot | null |
 
 function readFarm(raw: unknown): Farm | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { size = 2, position, tick, credits, harvested, plots: entries } = raw as Farm;
+  const { size = 2, position, tick, credits, harvested, plots: entries, perimeter: storedPerimeter } = raw as Farm;
   if ((size !== 2 && size !== 4) || !Array.isArray(entries) || entries.length !== size * size
     || ![position, tick, credits, harvested].every((value) => Number.isSafeInteger(value) && value >= 0)
     || position >= entries.length) return null;
   const plots = entries.map((plot) => readPlot(plot, tick, size));
   if (!plots.every((plot) => plot !== undefined)) return null;
-  return { size, position, tick, credits, harvested, plots };
+  const perimeter = restorePerimeter(storedPerimeter, tick);
+  return { size, position, tick, credits, harvested, plots, ...(perimeter ? { perimeter } : {}) };
 }
 
 export function loadSave(): Save {
@@ -38,7 +40,8 @@ export function loadSave(): Save {
         for (const upgrade of upgrades) {
           if (entries.includes(upgrade.id) && (!upgrade.requires || unlocked.includes(upgrade.requires))) unlocked.push(upgrade.id);
         }
-        return { farm, code: save.code, unlocked };
+        const restored = unlocked.includes('sensor') ? introducePerimeter(farm, unlocked.includes('cerca')) : farm;
+        return { farm: restored, code: save.code, unlocked };
       }
     }
   } catch {

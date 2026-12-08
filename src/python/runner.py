@@ -4,18 +4,21 @@ import operator
 import reprlib
 import sys
 
-COMMANDS = frozenset(("mover", "plantar", "colher"))
+COMMANDS = frozenset(("mover", "plantar", "colher", "ativar_cerca"))
 QUERIES = {
     "tem_canteiros_vazios": "repeticao",
     "pode_colher": "variaveis",
     "canteiro_vazio": "variaveis",
     "lado_terreno": "percurso",
+    "detectar_invasor": "sensor",
+    "escanear_terreno": "sensor",
 }
 UPGRADE_NAMES = {"repeticao": "Repetição", "variaveis": "Variáveis", "decisoes": "Decisões",
                  "percurso": "Percurso contado", "expansao": "Expansão", "listas": "Listas",
-                 "dicionarios": "Dicionários", "funcoes": "Funções"}
+                 "dicionarios": "Dicionários", "funcoes": "Funções", "sensor": "Sensor de perímetro",
+                 "cerca": "Cerca de pulso"}
 BUILTINS = {"print": "variaveis", "range": "percurso", "len": "listas"}
-COMMAND_ARGUMENTS = {"mover": "percurso", "plantar": "expansao"}
+COMMAND_ARGUMENTS = {"mover": "percurso", "plantar": "expansao", "ativar_cerca": "cerca"}
 FILENAME = "fazenda.py"
 
 
@@ -52,6 +55,9 @@ def validate(tree, unlocked):
                 continue
             elif name not in COMMANDS:
                 raise LessonError(node.lineno, "Use os comandos liberados no Manual.")
+            if name == "ativar_cerca" and not node.args:
+                require("cerca", unlocked, node.lineno)
+                raise LessonError(node.lineno, "Indique um setor, como ativar_cerca(\"leste\").")
             if name in COMMAND_ARGUMENTS and len(node.args) == 1 and not node.keywords:
                 require(COMMAND_ARGUMENTS[name], unlocked, node.lineno)
             elif node.args or node.keywords:
@@ -162,7 +168,7 @@ def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
         return perform
 
     def read(name):
-        return lambda: query(name)
+        return lambda: json.loads(query(name))
 
     def show(*values):
         nonlocal output_count

@@ -4,6 +4,7 @@ import { upgrades } from '../src/content/upgrades/tree';
 import { applyCommand, fieldRoute, growStage, maturity, newFarm } from '../src/game/simulation/farm';
 import { loadSave } from '../src/persistence/save';
 import { buyUpgrade } from '../src/progression/purchase';
+import { introducePerimeter, scanPerimeter } from '../src/game/defense/perimeter';
 
 test('upgrades debit only once and require their parents', () => {
   const farm = { ...newFarm(), credits: 8 };
@@ -64,4 +65,25 @@ test('beans pair only on adjacent tiles and directional movement respects edges'
   assert.ok(pair.plots[0]?.companion && pair.plots[moved.position]?.companion);
   assert.equal(growStage(left.plots[0], left.tick + 3), 2);
   assert.equal(growStage(pair.plots[0], left.tick + 3), maturity);
+});
+
+test('the first fox can be detected, filtered by sector or allowed to take one crop', () => {
+  const farm = introducePerimeter(newFarm(), true);
+  const advance = (state: typeof farm, count: number) => {
+    for (let i = 0; i < count; i++) state = applyCommand(state, 'mover', 1).state;
+    return state;
+  };
+  const alert = advance(farm, 2);
+  assert.deepEqual(scanPerimeter(alert), { detectado: true, setor: 'leste', especie: 'raposa', passos: 3, bloqueios: 0, perdas: 0 });
+  const guarded = applyCommand(alert, 'ativar_cerca', 5, 'leste').state;
+  const outcome = advance(guarded, 2);
+  assert.equal(outcome.perimeter?.blocked, 1);
+  assert.equal(outcome.perimeter?.lost, 0);
+  assert.equal(outcome.perimeter?.signal?.kind, 'bloqueio');
+  const wrong = applyCommand(alert, 'ativar_cerca', 5, 'norte').state;
+  const breach = advance(wrong, 2);
+  assert.equal(breach.perimeter?.blocked, 0);
+  assert.equal(breach.perimeter?.lost, 1);
+  assert.equal(breach.plots.filter(Boolean).length, farm.plots.filter(Boolean).length - 1);
+  assert.equal(advance(introducePerimeter(newFarm(), false), 8).perimeter?.intruder, null);
 });

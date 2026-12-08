@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Sprout, Square, Terminal, Wheat } from 'lucide-react';
+import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Radar, Shield, Sprout, Square, Terminal, Wheat } from 'lucide-react';
 import { growStage, maturity, type FarmAction } from '../game/simulation/farm';
 import { progressionStage, totalStages, upgrades, type Upgrade } from '../content/upgrades/tree';
 import { loadSave, writeSave } from '../persistence/save';
@@ -31,7 +31,7 @@ export function App() {
   const readyCount = farm.plots.filter((plot) => growStage(plot, farm.tick) === maturity).length;
   const plantedCount = farm.plots.filter((plot) => plot !== null).length;
   const latestLog = python.logs.at(-1);
-  const nextUpgrade = upgrades.find((upgrade) => canBuyUpgrade(upgrade, unlocked, farm.credits));
+  const nextUpgrade = upgrades.find((upgrade) => upgrade.id !== 'motor' && canBuyUpgrade(upgrade, unlocked, farm.credits));
   const stage = progressionStage(unlocked);
   let nextObjective = 'Faça sua primeira colheita para liberar a repetição.';
   if (stage === 2) nextObjective = plantedCount === farm.plots.length
@@ -40,6 +40,8 @@ export function App() {
   if (stage >= 4) nextObjective = farm.size === 4
     ? 'Plante feijão em canteiros vizinhos para acelerar o crescimento.' : 'Percorra o terreno com for e range.';
   if (stage >= 5) nextObjective = 'Use listas, dicionários e funções para organizar as rotinas do drone.';
+  if (stage >= 6) nextObjective = unlocked.includes('cerca')
+    ? 'Use o sensor para ligar a cerca no setor da aproximação.' : 'Consulte o manual do sensor e prepare a cerca de pulso.';
   if (nextUpgrade) nextObjective = `Compre ${nextUpgrade.name} na árvore para avançar.`;
 
   useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
@@ -51,6 +53,7 @@ export function App() {
     if (busy) return;
     const updated = buyUpgrade(upgrade, farm, unlocked);
     if (updated) {
+      if (updated.farm.size === farm.size) map.current?.sync(updated.farm);
       setFarm(updated.farm);
       setUnlocked(updated.unlocked);
     }
@@ -94,9 +97,13 @@ export function App() {
           <div className="map-frame">
             <FarmMap key={farm.size} farm={farm} ref={map} />
             <div className="drone-chip"><i /> <span>Drone ativo</span></div>
+            {farm.perimeter && <div className={`defense-chip ${farm.perimeter.intruder ? 'has-intruder' : ''}`} aria-live="polite">
+              <Radar size={14} />{farm.perimeter.intruder ? `Raposa · setor ${farm.perimeter.intruder.side}` : farm.perimeter.fence ? `Cerca · setor ${farm.perimeter.fence.side}` : 'Perímetro monitorado'}
+            </div>}
             <div className="plot-chip">Canteiro {String(farm.position + 1).padStart(2, '0')}</div>
           </div>
           <div className="map-footer"><span><i className="legend-dot dot-empty" /> {farm.plots.length - plantedCount} vazios</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount} crescendo</span><span><i className="legend-dot dot-ready" /> {readyCount} maduros</span></div>
+          {farm.perimeter && <div className="defense-footer"><span><Shield size={13} /> {farm.perimeter.blocked} bloqueios</span><span>{farm.perimeter.lost} colheitas perdidas</span></div>}
         </section>
 
         <section className="panel editor-panel" id="editor" aria-labelledby="editor-title" onKeyDownCapture={(event) => {

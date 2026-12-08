@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 import { loadPyodide } from 'pyodide';
 import { lessons } from '../src/content/manual/pt-BR/lessons';
+import { introducePerimeter } from '../src/game/defense/perimeter';
 import { applyCommand, expandFarm, newFarm, readFarm, type Command, type Farm, type FarmAction } from '../src/game/simulation/farm';
 
 let python: Awaited<ReturnType<typeof loadPyodide>>;
@@ -25,7 +26,7 @@ function execute(source: string, unlocked: string[] = [], initialFarm = newFarm(
       farm = action.state;
       return action.success;
     },
-    query: (name: string) => readFarm(farm, name),
+    query: (name: string) => JSON.stringify(readFarm(farm, name)),
     on_line: () => {}, on_output: (text: string) => output.push(text), stopped: () => false,
   };
   try {
@@ -108,4 +109,17 @@ test('in-game collection bounds and error locations avoid browser overload', () 
   assert.equal(missing.line, 2);
   assert.match(missing.message, /chave/);
   assert.match(execute('import sys', unlocked).message, /bloqueada/);
+});
+
+test('the defense lesson reads a dictionary and blocks a simulated intruder', () => {
+  const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes', 'sensor', 'cerca'];
+  const farm = introducePerimeter(expandFarm(newFarm()), true);
+  const patrol = execute(lessons.cerca.example, unlocked, farm);
+  assert.equal(patrol.status, 'finished', patrol.message);
+  assert.ok(patrol.farm.perimeter.blocked >= 1);
+  assert.equal(patrol.farm.perimeter.lost, 0);
+  assert.ok(patrol.actions.some(({ signal }: FarmAction) => signal?.kind === 'bloqueio'));
+  const locked = execute('ativar_cerca("norte")', unlocked.slice(0, -1), farm);
+  assert.match(locked.message, /Cerca de pulso/);
+  assert.equal(locked.actions.length, 0);
 });

@@ -35,6 +35,8 @@ Depois de aprender `while`, use **Variáveis** para nomear valores e **Decisões
 
 **Listas**, **Dicionários** e **Funções** ensinam a guardar trajetos, relacionar cultivos a setores e nomear rotinas reutilizáveis. O **Motor ágil** reduz em 25% o tempo de apresentação dos deslocamentos.
 
+Com **Sensor de perímetro** e **Cerca de pulso**, a fazenda recebe raposas simuladas. `detectar_invasor()` sinaliza uma aproximação, `escanear_terreno()` informa o setor e `ativar_cerca("leste")` estabelece uma barreira temporária. O manual compara a detecção com um IDS e a filtragem por setor com regras de firewall.
+
 Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
 
 ## Estrutura e contribuição

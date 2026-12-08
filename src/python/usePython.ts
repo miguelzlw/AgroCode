@@ -72,6 +72,7 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
       } else if (data.type === 'action') {
         setLine(data.action.line);
         log(data.action.message, data.action.success ? data.action.command === 'colher' ? 'good' : 'info' : 'warn');
+        if (data.action.signal) log(data.action.signal.message, data.action.signal.kind === 'bloqueio' ? 'good' : 'warn');
         try {
           await handleAction.current(data.action, currentSpeed.current);
         } finally {

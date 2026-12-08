@@ -77,6 +77,10 @@ svg { flex: none; }
 .drone-chip { top: 13px; left: 13px; }
 .drone-chip i, .runtime i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #b6ed92; box-shadow: 0 0 7px #adf48382; }
 .plot-chip { right: 13px; bottom: 13px; }
+.defense-chip { position: absolute; top: 13px; right: 13px; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #55a39c; border-radius: 6px; background: #153b39ec; color: #b4f6ea; font: 10px var(--mono); }
+.defense-chip.has-intruder { color: #ffddad; background: #453127ee; border-color: #a97958; }
+.defense-footer { display: flex; flex-wrap: wrap; gap: 6px 15px; padding: 9px 15px; border-top: 1px solid #31504a; color: #a1c9c1; background: #142622; font: 10px var(--mono); }
+.defense-footer span { display: flex; align-items: center; gap: 6px; }
 .map-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 20px; padding: 12px 15px; border-top: 1px solid var(--border); min-height: 43px; color: #c0d1c3; font: 11px var(--mono); }
 .map-footer span { display: flex; align-items: center; gap: 6px; }
 .legend-dot { display: block; width: 7px; height: 7px; border-radius: 50%; }
@@ -145,6 +149,7 @@ svg { flex: none; }
 .lesson-body { padding-top: 10px; }
 .lesson-body h3 { font-size: 13px; font-weight: 850; color: #e4efe2; }
 .lesson-body p { font-size: 12px; color: var(--soft); margin: 3px 0 8px; }
+.lesson-body .lesson-note { color: #b7e4d5; padding: 6px 8px; border-left: 2px solid #579989; background: #1e352e; }
 .lesson-body pre { overflow-x: auto; padding: 8px 9px; border-radius: 6px; border: 1px solid #314439; background: #111c18; color: #bdd8b1; font: 11px/1.65 var(--mono); }
 .lesson-actions { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: space-between; margin-top: 8px; }
 .lesson-actions button { display: inline-flex; align-items: center; gap: 5px; border-radius: 5px; padding: 4px 6px; font-size: 11px; font-weight: 800; color: #c6ebaf; }

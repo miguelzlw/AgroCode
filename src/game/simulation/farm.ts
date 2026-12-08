@@ -1,11 +1,7 @@
-const routes = {
-  2: [[0, 0], [1, 0], [1, 1], [0, 1]],
-  4: [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [2, 1], [1, 1], [1, 2],
-    [2, 2], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3], [0, 2], [0, 1]],
-} as const;
+import { advancePerimeter, armFence, scanPerimeter, type Perimeter, type Signal } from '../defense/perimeter';
+import { fieldRoute, isDirection, moves, type FieldSize } from './field';
 
-export type FieldSize = keyof typeof routes;
-export const fieldRoute = (size: FieldSize) => routes[size];
+export { fieldRoute } from './field';
 export const maturity = 3;
 export const crops = {
   trigo: { label: 'Trigo', value: 2, waits: 2, companionWaits: 2 },
@@ -14,21 +10,15 @@ export const crops = {
 export type Crop = keyof typeof crops;
 export type Plot = { crop: Crop; plantedAt: number; companion?: boolean };
 
-const moves = { norte: [0, -1], sul: [0, 1], leste: [1, 0], oeste: [-1, 0] } as const;
-export type Direction = keyof typeof moves;
-
-export function isDirection(name: unknown): name is Direction {
-  return typeof name === 'string' && Object.hasOwn(moves, name);
-}
-
-export type Command = 'mover' | 'plantar' | 'colher';
-export type Farm = { size: FieldSize; position: number; tick: number; plots: (Plot | null)[]; credits: number; harvested: number };
+export type Command = 'mover' | 'plantar' | 'colher' | 'ativar_cerca';
+export type Farm = { size: FieldSize; position: number; tick: number; plots: (Plot | null)[]; credits: number; harvested: number; perimeter?: Perimeter };
 export type FarmAction = {
   command: Command;
   state: Farm;
   line: number;
   success: boolean;
   message: string;
+  signal?: Signal;
 };
 
 export function newFarm(): Farm {
@@ -64,6 +54,8 @@ export function readFarm(farm: Farm, name: string) {
     case 'canteiro_vazio': return plot === null;
     case 'pode_colher': return growStage(plot, farm.tick) === maturity;
     case 'lado_terreno': return farm.size;
+    case 'detectar_invasor': return Boolean(farm.perimeter?.intruder);
+    case 'escanear_terreno': return scanPerimeter(farm);
     default: throw new Error(`Consulta da fazenda desconhecida: ${name}`);
   }
 }
@@ -125,8 +117,19 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
         message = plot ? 'O cultivo ainda está crescendo.' : 'O canteiro está vazio.';
       }
       break;
+    case 'ativar_cerca': {
+      const perimeter = armFence(farm.perimeter, argument, farm.tick);
+      success = perimeter !== null;
+      if (perimeter) state.perimeter = perimeter;
+      message = success ? `Cerca ${argument} ligada.` : 'Escolha um setor válido com a cerca desbloqueada.';
+      break;
+    }
   }
 
-  if (success) state.tick += 1;
-  return { command, state, line, success, message };
+  let signal: Signal | null = null;
+  if (success) {
+    state.tick += 1;
+    signal = advancePerimeter(state, (current) => growStage(current, state.tick) === maturity);
+  }
+  return { command, state, line, success, message, ...(signal ? { signal } : {}) };
 }

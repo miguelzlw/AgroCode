@@ -66,4 +66,18 @@ export const lessons: Record<'basics' | UpgradeId, Lesson> = {
     description: 'O motor reduz o tempo de apresentação de cada movimento em 25%. Tempo de cultivo e ordem das ações seguem as mesmas regras.',
     example: 'for passo in range(lado_terreno()):\n    mover()',
   },
+  sensor: {
+    tab: 'Sensor',
+    title: 'Leia os alertas do perímetro',
+    description: 'detectar_invasor() informa se há um alerta. escanear_terreno() mostra espécie, setor e quantas ações faltam para a aproximação chegar à cerca. A primeira ronda começa depois de instalar Cerca de pulso.',
+    note: 'Um sistema de detecção de intrusão observa sinais e gera alertas para investigação. A simulação registra um alerta quando a raposa entra no alcance do radar.',
+    example: 'print(escanear_terreno())\nfor passo in range(4):\n    if detectar_invasor():\n        print(escanear_terreno()["setor"])\n    mover()',
+  },
+  cerca: {
+    tab: 'Cerca',
+    title: 'Bloqueie a passagem no setor certo',
+    description: 'A primeira raposa aparece após duas ações bem-sucedidas. Ligue a cerca no setor indicado pelo sensor. A proteção vence após quatro ações seguintes e dura em um setor por vez.',
+    note: 'Uma regra de firewall permite ou bloqueia tráfego conforme critérios definidos. Aqui a cerca filtra por setor. Se uma raposa escapar com a colheita, o resultado ilustra a saída indevida de dados.',
+    example: 'for passo in range(13):\n    if detectar_invasor():\n        alerta = escanear_terreno()\n        ativar_cerca(alerta["setor"])\n    mover()',
+  },
 };
