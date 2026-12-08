@@ -30,4 +30,16 @@ export const lessons: Record<'basics' | UpgradeId, Lesson> = {
     description: 'if executa seu bloco quando a condição é verdadeira. Com elif e else, você pode cuidar de canteiros vazios ou em crescimento na mesma volta.',
     example: 'passos = 0\nwhile passos < 4:\n    pronto = pode_colher()\n    if pronto:\n        colher()\n        plantar()\n    elif canteiro_vazio():\n        plantar()\n    else:\n        pass\n    mover()\n    passos += 1',
   },
+  percurso: {
+    tab: 'Percurso',
+    title: 'Faça uma volta com for e range',
+    description: 'range(n) fornece n números para o for. Neste exemplo, dois laços percorrem o quadrado inteiro. Você também pode chamar mover com "norte", "sul", "leste" ou "oeste".',
+    example: 'for linha in range(lado_terreno()):\n    for coluna in range(lado_terreno()):\n        if pode_colher():\n            colher()\n        mover()',
+  },
+  expansao: {
+    tab: 'Expansão',
+    title: 'Cultive feijão no novo terreno',
+    description: 'O feijão rende quatro créditos. Quando dois feijoeiros crescem em canteiros vizinhos, ambos amadurecem após três ações bem-sucedidas. Sozinho, cada feijoeiro leva cinco ações.',
+    example: 'for linha in range(lado_terreno()):\n    for coluna in range(lado_terreno()):\n        if pode_colher():\n            colher()\n        if canteiro_vazio():\n            plantar("feijao")\n        mover()',
+  },
 };

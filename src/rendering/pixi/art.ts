@@ -1,7 +1,6 @@
 import { Graphics } from 'pixi.js';
 
 export const worldSize = { width: 800, height: 460 };
-export const plotPoints = [{ x: 337, y: 167 }, { x: 462, y: 167 }, { x: 462, y: 292 }, { x: 337, y: 292 }];
 
 function seeded(seed: number) {
   return () => {
@@ -166,6 +165,24 @@ export function drawWheat(stage: number) {
       } else {
         g.ellipse(x - 3, y - h + 1, 3.2, 1.7).fill(0x81a856);
         g.ellipse(x + 1.4, y - h - 0.5, 2.7, 1.5).fill(0xb5cf6f);
+      }
+    }
+  }
+  return g;
+}
+
+export function drawBeans(stage: number) {
+  const g = new Graphics();
+  for (const y of [-24, 0, 24]) {
+    for (const x of [-30, -10, 10, 30]) {
+      const height = 4 + stage * 3;
+      g.ellipse(x + 2, y + 3, 6 + stage, 2.5).fill({ color: 0x473b2a, alpha: 0.5 });
+      path(g, [x, y + 2, x + 1, y - height], 0xb6ca77, 1.6);
+      g.ellipse(x - stage, y - height + 3, stage * 1.7, stage + 1).fill(0x72ad79);
+      g.ellipse(x + stage + 2, y - height + 1, stage * 1.6, stage + 1).fill(0x9bc986);
+      if (stage === 3) {
+        g.roundRect(x + 1, y - 8, 2.7, 10, 1.3).fill(0xc7df97);
+        g.roundRect(x - 4, y - 7, 2.5, 8, 1.1).fill(0xa9cf86);
       }
     }
   }

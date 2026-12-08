@@ -1,9 +1,28 @@
-export const route = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+const routes = {
+  2: [[0, 0], [1, 0], [1, 1], [0, 1]],
+  4: [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [2, 1], [1, 1], [1, 2],
+    [2, 2], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3], [0, 2], [0, 1]],
+} as const;
+
+export type FieldSize = keyof typeof routes;
+export const fieldRoute = (size: FieldSize) => routes[size];
 export const maturity = 3;
-export const harvestValue = 2;
+export const crops = {
+  trigo: { label: 'Trigo', value: 2, waits: 2, companionWaits: 2 },
+  feijao: { label: 'Feijão', value: 4, waits: 5, companionWaits: 3 },
+} as const;
+export type Crop = keyof typeof crops;
+export type Plot = { crop: Crop; plantedAt: number; companion?: boolean };
+
+const moves = { norte: [0, -1], sul: [0, 1], leste: [1, 0], oeste: [-1, 0] } as const;
+export type Direction = keyof typeof moves;
+
+export function isDirection(name: unknown): name is Direction {
+  return typeof name === 'string' && Object.hasOwn(moves, name);
+}
 
 export type Command = 'mover' | 'plantar' | 'colher';
-export type Farm = { position: number; tick: number; plots: (number | null)[]; credits: number; harvested: number };
+export type Farm = { size: FieldSize; position: number; tick: number; plots: (Plot | null)[]; credits: number; harvested: number };
 export type FarmAction = {
   command: Command;
   state: Farm;
@@ -13,37 +32,98 @@ export type FarmAction = {
 };
 
 export function newFarm(): Farm {
-  return { position: 0, tick: 0, plots: [null, -maturity, -maturity, null], credits: 0, harvested: 0 };
+  const ready: Plot = { crop: 'trigo', plantedAt: -maturity };
+  return { size: 2, position: 0, tick: 0, plots: [null, ready, ready, null], credits: 0, harvested: 0 };
 }
 
-export function growStage(planting: number | null, tick: number) {
-  return planting === null ? 0 : Math.min(maturity, 1 + tick - planting);
+export function growStage(plot: Plot | null, tick: number) {
+  if (!plot) return 0;
+  const crop = crops[plot.crop];
+  const waits = plot.companion ? crop.companionWaits : crop.waits;
+  const age = tick - plot.plantedAt;
+  if (age >= waits) return maturity;
+  return age >= Math.ceil(waits / 2) ? 2 : 1;
 }
 
-export function applyCommand(farm: Farm, command: Command, line: number): FarmAction {
+export function expandFarm(farm: Farm): Farm {
+  if (farm.size === 4) return farm;
+  const plots: Farm['plots'] = Array.from({ length: 16 }, () => null);
+  let position = 0;
+  fieldRoute(2).forEach(([x, y], previous) => {
+    const destination = fieldRoute(4).findIndex(([column, row]) => x === column && y === row);
+    plots[destination] = farm.plots[previous];
+    if (previous === farm.position) position = destination;
+  });
+  return { ...farm, size: 4, position, plots };
+}
+
+export function readFarm(farm: Farm, name: string) {
+  const plot = farm.plots[farm.position];
+  switch (name) {
+    case 'tem_canteiros_vazios': return farm.plots.includes(null);
+    case 'canteiro_vazio': return plot === null;
+    case 'pode_colher': return growStage(plot, farm.tick) === maturity;
+    case 'lado_terreno': return farm.size;
+    default: throw new Error(`Consulta da fazenda desconhecida: ${name}`);
+  }
+}
+
+export function applyCommand(farm: Farm, command: Command, line: number, argument?: string): FarmAction {
   const state = { ...farm, plots: [...farm.plots] };
-  const planting = farm.plots[farm.position];
+  const plot = farm.plots[farm.position];
+  const route = fieldRoute(farm.size);
   let success = true;
   let message: string;
 
   switch (command) {
     case 'mover':
-      state.position = (farm.position + 1) % route.length;
-      message = `Drone no canteiro ${state.position + 1}.`;
-      break;
-    case 'plantar':
-      success = planting === null;
-      if (success) state.plots[farm.position] = farm.tick + 1;
-      message = success ? 'Trigo plantado.' : 'Este canteiro já está ocupado.';
-      break;
-    case 'colher':
-      success = growStage(planting, farm.tick) === maturity;
-      if (success) {
-        state.plots[farm.position] = null;
-        state.credits += harvestValue;
-        state.harvested += 1;
+      if (isDirection(argument)) {
+        const [x, y] = route[farm.position];
+        const [dx, dy] = moves[argument];
+        const destination = route.findIndex(([column, row]) => column === x + dx && row === y + dy);
+        success = destination >= 0;
+        if (success) state.position = destination;
+      } else if (argument === undefined) {
+        state.position = (farm.position + 1) % route.length;
+      } else {
+        success = false;
       }
-      message = success ? `Trigo colhido. +${harvestValue} créditos.` : planting === null ? 'O canteiro está vazio.' : 'O trigo ainda está crescendo.';
+      message = success ? `Drone no canteiro ${state.position + 1}.` : 'O drone não pode avançar nessa direção.';
+      break;
+    case 'plantar': {
+      const crop = argument === undefined ? 'trigo' : argument;
+      if (crop !== 'trigo' && (crop !== 'feijao' || farm.size !== 4)) {
+        return { command, state: farm, line, success: false, message: 'Esta semente ainda não está disponível.' };
+      }
+      success = plot === null;
+      if (success) {
+        const planting: Plot = { crop, plantedAt: farm.tick + 1 };
+        state.plots[farm.position] = planting;
+        if (crop === 'feijao') {
+          const [x, y] = route[farm.position];
+          route.forEach(([column, row], index) => {
+            const neighbor = state.plots[index];
+            if (neighbor?.crop === crop && Math.abs(column - x) + Math.abs(row - y) === 1) {
+              state.plots[index] = { ...neighbor, companion: true };
+              planting.companion = true;
+            }
+          });
+        }
+      }
+      message = success ? `${crops[crop].label} plantado.` : 'Este canteiro já está ocupado.';
+      break;
+    }
+    case 'colher':
+      success = growStage(plot, farm.tick) === maturity;
+      if (plot && success) {
+        const crop = crops[plot.crop];
+        state.plots[farm.position] = null;
+        state.credits += crop.value;
+        state.harvested += 1;
+        message = `${crop.label} colhido. +${crop.value} créditos.`;
+      } else {
+        message = plot ? 'O cultivo ainda está crescendo.' : 'O canteiro está vazio.';
+      }
       break;
   }
 

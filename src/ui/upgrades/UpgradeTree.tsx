@@ -1,8 +1,8 @@
-import { Check, CornerDownRight, GitBranch, LockKeyhole, Repeat2, Sprout, Variable, Wheat } from 'lucide-react';
+import { Check, Compass, CornerDownRight, GitBranch, Grid2X2, LockKeyhole, Repeat2, Sprout, Variable, Wheat } from 'lucide-react';
 import { upgrades, type Upgrade, type UpgradeId } from '../../content/upgrades/tree';
 import { canBuyUpgrade } from '../../progression/purchase';
 
-const icons = { repeticao: Repeat2, variaveis: Variable, decisoes: GitBranch };
+const icons = { repeticao: Repeat2, variaveis: Variable, decisoes: GitBranch, percurso: Compass, expansao: Grid2X2 };
 
 export function UpgradeTree({ unlocked, credits, busy, onBuy }: {
   unlocked: UpgradeId[]; credits: number; busy: boolean; onBuy: (upgrade: Upgrade) => void;

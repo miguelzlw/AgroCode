@@ -7,9 +7,12 @@ QUERIES = {
     "tem_canteiros_vazios": "repeticao",
     "pode_colher": "variaveis",
     "canteiro_vazio": "variaveis",
+    "lado_terreno": "percurso",
 }
-UPGRADE_NAMES = {"repeticao": "Repetição", "variaveis": "Variáveis", "decisoes": "Decisões"}
-BUILTINS = {"print": "variaveis"}
+UPGRADE_NAMES = {"repeticao": "Repetição", "variaveis": "Variáveis", "decisoes": "Decisões",
+                 "percurso": "Percurso contado", "expansao": "Expansão"}
+BUILTINS = {"print": "variaveis", "range": "percurso"}
+COMMAND_ARGUMENTS = {"mover": "percurso", "plantar": "expansao"}
 FILENAME = "fazenda.py"
 
 
@@ -32,12 +35,15 @@ def validate(tree, unlocked):
                 require(QUERIES[name], unlocked, node.lineno)
             elif name in BUILTINS:
                 require(BUILTINS[name], unlocked, node.lineno)
-                if node.keywords or len(node.args) > 6:
-                    raise LessonError(node.lineno, "Mostre até seis valores com print, separados por vírgulas.")
+                valid_count = len(node.args) <= 6 if name == "print" else 1 <= len(node.args) <= 3
+                if node.keywords or not valid_count:
+                    raise LessonError(node.lineno, f"Confira os argumentos de {name}() no Manual.")
                 continue
             elif name not in COMMANDS:
                 raise LessonError(node.lineno, "Use os comandos liberados no Manual.")
-            if node.args or node.keywords:
+            if name in COMMAND_ARGUMENTS and len(node.args) == 1 and not node.keywords:
+                require(COMMAND_ARGUMENTS[name], unlocked, node.lineno)
+            elif node.args or node.keywords:
                 raise LessonError(node.lineno, f"Use {name}() sem argumentos nesta etapa.")
         elif isinstance(node, (ast.While, ast.Pass, ast.Break, ast.Continue, ast.BoolOp, ast.UnaryOp)):
             require("repeticao", unlocked, node.lineno)
@@ -51,15 +57,19 @@ def validate(tree, unlocked):
             require("variaveis", unlocked, node.lineno)
         elif isinstance(node, ast.If):
             require("decisoes", unlocked, node.lineno)
+        elif isinstance(node, ast.For):
+            require("percurso", unlocked, node.lineno)
         elif isinstance(node, ast.Constant):
             if type(node.value) is bool:
                 require("repeticao", unlocked, node.lineno)
             elif type(node.value) is int and abs(node.value) <= 1_000_000:
                 require("variaveis", unlocked, node.lineno)
+            elif type(node.value) is str and len(node.value) <= 180:
+                require("percurso", unlocked, node.lineno)
             else:
-                raise LessonError(node.lineno, "Use True, False ou um inteiro de até um milhão nesta etapa.")
+                raise LessonError(node.lineno, "Use booleanos, inteiros de até um milhão ou textos curtos.")
         elif isinstance(node, ast.Name):
-            if node.id.startswith("_"):
+            if node.id.startswith("_") and node.id != "_":
                 raise LessonError(node.lineno, "Comece o nome da variável com uma letra.")
             if node.id in COMMANDS or node.id in QUERIES or node.id in BUILTINS:
                 if isinstance(node.ctx, ast.Store):
@@ -93,10 +103,13 @@ def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
         return trace
 
     def action(name):
-        def perform():
+        def perform(*args):
             nonlocal steps
             steps = 0
-            result = command(name, sys._getframe(1).f_lineno)
+            line = sys._getframe(1).f_lineno
+            if args and type(args[0]) is not str:
+                raise LessonError(line, f"Use texto entre aspas como argumento de {name}().")
+            result = command(name, line, *args)
             if stopped():
                 raise KeyboardInterrupt
             return result
@@ -121,6 +134,8 @@ def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
         environment.update({name: read(name) for name, upgrade in QUERIES.items() if upgrade in unlocked})
         if "variaveis" in unlocked:
             environment["print"] = show
+        if "percurso" in unlocked:
+            environment["range"] = range
         sys.settrace(trace)
         try:
             exec(program, environment)

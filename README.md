@@ -31,6 +31,8 @@ O mapa usa o renderizador Canvas 2D do PixiJS. Pyodide e as fontes são servidos
 
 Depois de aprender `while`, use **Variáveis** para nomear valores e **Decisões** para escolher o que fazer com `if`, `elif` e `else`. O manual demonstra como colher trigo maduro, replantar e passar por canteiros em crescimento.
 
+**Percurso contado** libera `for`, `range()`, `lado_terreno()` e direções como `mover("leste")`. **Expansão** aumenta a área para 4×4 e libera `plantar("feijao")`. Feijoeiros vizinhos amadurecem mais rápido.
+
 Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
 
 ## Estrutura e contribuição

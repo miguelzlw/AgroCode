@@ -40,7 +40,7 @@ export function FarmMap({ farm, ref }: { farm: Farm; ref: Ref<MapControls> }) {
     };
   }, []);
 
-  return <div className="map-canvas" ref={host} role="img" data-ready={ready} aria-label={`Fazenda de quatro canteiros. Drone no canteiro ${farm.position + 1}.`}>
+  return <div className="map-canvas" ref={host} role="img" data-ready={ready} aria-label={`Fazenda de ${farm.plots.length} canteiros. Drone no canteiro ${farm.position + 1}.`}>
     {failed && <div className="map-fallback">O mapa não pôde ser desenhado. Recarregue a página.</div>}
   </div>;
 }

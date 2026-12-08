@@ -1,5 +1,5 @@
 import type { loadPyodide } from 'pyodide';
-import { applyCommand, growStage, maturity, type Command } from '../game/simulation/farm';
+import { applyCommand, readFarm, type Command } from '../game/simulation/farm';
 import { permitCell, stopCell, type Request, type Response } from './bridge';
 import runner from './runner.py?raw';
 
@@ -34,9 +34,9 @@ worker.onmessage = async ({ data }: MessageEvent<Request>) => {
   const bindings = {
     source,
     unlocked: JSON.stringify(unlocked),
-    command: (name: Command, line: number) => {
+    command: (name: Command, line: number, argument?: string) => {
       if (stopped()) return false;
-      const action = applyCommand(farm, name, line);
+      const action = applyCommand(farm, name, line, argument);
       farm = action.state;
       Atomics.store(control, permitCell, 0);
       send({ type: 'action', id, action });
@@ -45,11 +45,7 @@ worker.onmessage = async ({ data }: MessageEvent<Request>) => {
       }
       return action.success;
     },
-    query: (name: string) => {
-      if (name === 'tem_canteiros_vazios') return farm.plots.includes(null);
-      if (name === 'canteiro_vazio') return farm.plots[farm.position] === null;
-      return growStage(farm.plots[farm.position], farm.tick) === maturity;
-    },
+    query: (name: string) => readFarm(farm, name),
     on_line: (line: number) => {
       const now = performance.now();
       if (now - lastTrace < 40) return;

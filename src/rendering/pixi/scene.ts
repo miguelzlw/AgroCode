@@ -1,6 +1,6 @@
 import { Application, Container, Graphics, Rectangle, Sprite, Text } from 'pixi.js';
-import { growStage, type Farm, type FarmAction } from '../../game/simulation/farm';
-import { drawDrone, drawSoil, drawTerrain, drawWheat, plotPoints, worldSize } from './art';
+import { fieldRoute, growStage, type Farm, type FarmAction } from '../../game/simulation/farm';
+import { drawBeans, drawDrone, drawSoil, drawTerrain, drawWheat, worldSize } from './art';
 
 type Effect = { graphic: Graphics; x: number; y: number; vx: number; vy: number };
 const colors = [0xf9d782, 0xffbd65, 0xe0f9a6, 0xffeb98];
@@ -9,6 +9,11 @@ const actionArea = { width: 342, height: 322 };
 
 export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
   const resolution = Math.min(devicePixelRatio || 1, 2);
+  const plotScale = 2 / initialFarm.size;
+  const plotPoints = fieldRoute(initialFarm.size).map(([x, y]) => ({
+    x: 399.5 + (x - (initialFarm.size - 1) / 2) * 125 * plotScale,
+    y: 229.5 + (y - (initialFarm.size - 1) / 2) * 125 * plotScale,
+  }));
   const app = new Application();
   await app.init({
     preference: 'canvas', antialias: true, autoDensity: true, autoStart: false,
@@ -43,24 +48,32 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
   const selection = new Graphics();
   const flyers = new Container();
   const droneStamp = makeStamp(drawDrone());
-  const cropStamps = [1, 2, 3].map((stage) => makeStamp(drawWheat(stage)));
+  const cropStamps = {
+    trigo: [1, 2, 3].map((stage) => makeStamp(drawWheat(stage))),
+    feijao: [1, 2, 3].map((stage) => makeStamp(drawBeans(stage))),
+  };
   const drone = droneStamp.sprite();
   const shadow = new Graphics().ellipse(9, 15, 28, 15).fill({ color: 0x182c25, alpha: 0.45 });
   const plots = plotPoints.map((point, index) => {
     const cell = new Container();
     cell.position.set(point.x, point.y);
-    const crop = cropStamps.map((stamp) => stamp.sprite());
+    cell.scale.set(plotScale);
+    const crop = { trigo: cropStamps.trigo.map((stamp) => stamp.sprite()), feijao: cropStamps.feijao.map((stamp) => stamp.sprite()) };
     const label = new Text({ text: `0${index + 1}`, style: { fill: 0xe4cfa6, fontSize: 8, fontFamily: 'monospace' } });
     const soil = drawSoil();
     soil.position.set(point.x, point.y);
-    label.position.set(point.x - 47, point.y - 47);
+    soil.scale.set(plotScale);
+    label.position.set(point.x - 47 * plotScale, point.y - 47 * plotScale);
+    label.scale.set(plotScale);
     terrain.addChild(soil, label);
-    cell.addChild(...crop);
+    cell.addChild(...crop.trigo, ...crop.feijao);
     farmland.addChild(cell);
     return crop;
   });
   selection.roundRect(-57, -57, 114, 114, 13).stroke({ color: 0xd5fbab, width: 2, alpha: 0.95 });
   selection.roundRect(-60, -60, 120, 120, 15).stroke({ color: 0xcbf396, width: 1, alpha: 0.37 });
+  selection.scale.set(plotScale);
+  flyers.scale.set(initialFarm.size === 4 ? 0.73 : 1);
   flyers.addChild(shadow, drone);
   terrain.addChildAt(drawTerrain(), 0);
   const terrainTexture = app.renderer.generateTexture({
@@ -107,12 +120,15 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
       const current = growStage(farm.plots[index], farm.tick);
       const growing = current > previous && progress < 1 && !reducedMotion.matches;
       const show = growing && progress < 0.18 ? previous : current;
+      const variety = (growing && progress < 0.18 ? start.plots[index] : farm.plots[index])?.crop;
       const t = Math.max(0, (progress - 0.18) / 0.82);
-      crops.forEach((plant, stage) => {
-        plant.visible = stage + 1 === show;
-        const elastic = 1 - Math.exp(-5 * t) * Math.cos(t * 10) * 0.55;
-        plant.scale.set(growing && show === current ? elastic : 1);
-      });
+      const elastic = growing && show === current ? 1 - Math.exp(-5 * t) * Math.cos(t * 10) * 0.55 : 1;
+      for (const [crop, sprites] of Object.entries(crops)) {
+        sprites.forEach((plant, stage) => {
+          plant.visible = crop === variety && stage + 1 === show;
+          if (plant.visible) plant.scale.set(elastic);
+        });
+      }
     });
   }
 
@@ -225,7 +241,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
       finish();
       app.destroy(true, { children: true });
       backdrop.remove();
-      for (const stamp of [...cropStamps, droneStamp]) stamp.texture.destroy(true);
+      for (const stamp of [...cropStamps.trigo, ...cropStamps.feijao, droneStamp]) stamp.texture.destroy(true);
     },
   };
 }

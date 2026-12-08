@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 import { loadPyodide } from 'pyodide';
 import { lessons } from '../src/content/manual/pt-BR/lessons';
-import { applyCommand, growStage, maturity, newFarm, type Command, type Farm, type FarmAction } from '../src/game/simulation/farm';
+import { applyCommand, expandFarm, newFarm, readFarm, type Command, type Farm, type FarmAction } from '../src/game/simulation/farm';
 
 let python: Awaited<ReturnType<typeof loadPyodide>>;
 
@@ -19,17 +19,13 @@ function execute(source: string, unlocked: string[] = [], initialFarm = newFarm(
   const scope = python.runPython("{'execute': execute}");
   const bindings = {
     source, unlocked: JSON.stringify(unlocked),
-    command: (name: Command, line: number) => {
-      const action = applyCommand(farm, name, line);
+    command: (name: Command, line: number, argument?: string) => {
+      const action = applyCommand(farm, name, line, argument);
       actions.push(action);
       farm = action.state;
       return action.success;
     },
-    query: (name: string) => {
-      if (name === 'tem_canteiros_vazios') return farm.plots.includes(null);
-      if (name === 'canteiro_vazio') return farm.plots[farm.position] === null;
-      return growStage(farm.plots[farm.position], farm.tick) === maturity;
-    },
+    query: (name: string) => readFarm(farm, name),
     on_line: () => {}, on_output: (text: string) => output.push(text), stopped: () => false,
   };
   try {
@@ -73,4 +69,14 @@ test('a loop without field actions ends with a useful error', () => {
   const runaway = execute('while True:\n    pass', ['repeticao']);
   assert.equal(runaway.status, 'error');
   assert.match(runaway.message, /sem agir/);
+});
+
+test('for visits each tile and the expansion lesson grows beans on the 4 × 4 field', () => {
+  const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao'];
+  const farm = expandFarm(newFarm());
+  const run = execute(lessons.expansao.example, unlocked, farm);
+  assert.equal(run.status, 'finished');
+  assert.equal(run.farm.position, farm.position);
+  assert.equal(run.farm.plots.filter((plot: Farm['plots'][number]) => plot?.crop === 'feijao').length, 16);
+  assert.equal(run.actions.filter(({ command }: FarmAction) => command === 'mover').length, 16);
 });

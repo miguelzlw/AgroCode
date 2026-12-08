@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { upgrades } from '../src/content/upgrades/tree';
-import { newFarm } from '../src/game/simulation/farm';
+import { applyCommand, fieldRoute, growStage, maturity, newFarm } from '../src/game/simulation/farm';
 import { loadSave } from '../src/persistence/save';
 import { buyUpgrade } from '../src/progression/purchase';
 
@@ -23,10 +23,12 @@ test('upgrades debit only once and require their parents', () => {
 
 test('a saved MVP keeps the script, farm and Repetição', () => {
   const farm = { ...newFarm(), credits: 18 };
+  const { size: _, plots, ...oldFields } = farm;
+  const oldFarm = { ...oldFields, plots: plots.map((plot) => plot?.plantedAt ?? null) };
   const code = '# meu código';
   const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true, value: { getItem: () => JSON.stringify({ farm, unlocked: true, code }) },
+    configurable: true, value: { getItem: () => JSON.stringify({ farm: oldFarm, unlocked: true, code }) },
   });
   try {
     assert.deepEqual(loadSave(), { farm, unlocked: ['repeticao'], code });
@@ -34,4 +36,32 @@ test('a saved MVP keeps the script, farm and Repetição', () => {
     if (storage) Object.defineProperty(globalThis, 'localStorage', storage);
     else Reflect.deleteProperty(globalThis, 'localStorage');
   }
+});
+
+test('expanding preserves coordinates, age and drone position', () => {
+  const farm = { ...newFarm(), position: 2, credits: 12 };
+  const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso'] as const;
+  const expansion = upgrades.find(({ id }) => id === 'expansao');
+  assert.ok(expansion);
+  const result = buyUpgrade(expansion, farm, [...unlocked]);
+  assert.ok(result);
+  assert.equal(result.farm.size, 4);
+  assert.equal(result.farm.plots.length, 16);
+  assert.deepEqual(fieldRoute(4)[result.farm.position], fieldRoute(2)[farm.position]);
+  assert.deepEqual(result.farm.plots[result.farm.position], farm.plots[farm.position]);
+  assert.equal(result.farm.plots.filter(Boolean).length, 2);
+});
+
+test('beans pair only on adjacent tiles and directional movement respects edges', () => {
+  const farm = { ...newFarm(), plots: Array.from({ length: 16 }, () => null), size: 4 as const };
+  const boundary = applyCommand(farm, 'mover', 1, 'norte');
+  assert.equal(boundary.success, false);
+  assert.equal(boundary.state.tick, farm.tick);
+  const left = applyCommand(farm, 'plantar', 2, 'feijao').state;
+  const moved = applyCommand(left, 'mover', 3, 'leste').state;
+  assert.deepEqual(fieldRoute(4)[moved.position], [1, 0]);
+  const pair = applyCommand(moved, 'plantar', 4, 'feijao').state;
+  assert.ok(pair.plots[0]?.companion && pair.plots[moved.position]?.companion);
+  assert.equal(growStage(left.plots[0], left.tick + 3), 2);
+  assert.equal(growStage(pair.plots[0], left.tick + 3), maturity);
 });

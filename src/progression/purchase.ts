@@ -1,5 +1,5 @@
 import type { Upgrade, UpgradeId } from '../content/upgrades/tree';
-import type { Farm } from '../game/simulation/farm';
+import { expandFarm, type Farm } from '../game/simulation/farm';
 
 export function canBuyUpgrade(upgrade: Upgrade, unlocked: UpgradeId[], credits: number) {
   return !unlocked.includes(upgrade.id) && credits >= upgrade.price
@@ -8,5 +8,6 @@ export function canBuyUpgrade(upgrade: Upgrade, unlocked: UpgradeId[], credits: 
 
 export function buyUpgrade(upgrade: Upgrade, farm: Farm, unlocked: UpgradeId[]) {
   if (!canBuyUpgrade(upgrade, unlocked, farm.credits)) return null;
-  return { farm: { ...farm, credits: farm.credits - upgrade.price }, unlocked: [...unlocked, upgrade.id] };
+  const updated = upgrade.id === 'expansao' ? expandFarm(farm) : farm;
+  return { farm: { ...updated, credits: updated.credits - upgrade.price }, unlocked: [...unlocked, upgrade.id] };
 }

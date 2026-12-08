@@ -36,6 +36,8 @@ export function App() {
   if (stage === 2) nextObjective = plantedCount === farm.plots.length
     ? 'O terreno está cheio. Colha o trigo maduro para continuar.' : 'Use um laço para preencher os canteiros vazios.';
   if (stage >= 3) nextObjective = 'Consulte o estado do canteiro antes de colher ou plantar.';
+  if (stage >= 4) nextObjective = farm.size === 4
+    ? 'Plante feijão em canteiros vizinhos para acelerar o crescimento.' : 'Percorra o terreno com for e range.';
   if (nextUpgrade) nextObjective = `Compre ${nextUpgrade.name} na árvore para avançar.`;
 
   useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
@@ -85,14 +87,14 @@ export function App() {
       <div className={`workspace-grid ${viewLarge ? 'expanded-field' : ''}`}>
         <section className="panel map-panel" aria-labelledby="map-title">
           <div className="panel-header"><div className="pane-title"><Compass size={17} /><h2 id="map-title">Terreno</h2></div>
-            <div className="panel-tools"><span className="meta"><Grid2X2 size={13} /> 2 × 2</span><button className="icon-button" type="button" onClick={() => setViewLarge(!viewLarge)} aria-pressed={viewLarge} aria-label={viewLarge ? 'Restaurar tamanho do terreno' : 'Ampliar terreno'} title={viewLarge ? 'Restaurar tamanho' : 'Ampliar terreno'}><Expand size={16} /></button></div>
+            <div className="panel-tools"><span className="meta"><Grid2X2 size={13} /> {farm.size} × {farm.size}</span><button className="icon-button" type="button" onClick={() => setViewLarge(!viewLarge)} aria-pressed={viewLarge} aria-label={viewLarge ? 'Restaurar tamanho do terreno' : 'Ampliar terreno'} title={viewLarge ? 'Restaurar tamanho' : 'Ampliar terreno'}><Expand size={16} /></button></div>
           </div>
           <div className="map-frame">
-            <FarmMap farm={farm} ref={map} />
+            <FarmMap key={farm.size} farm={farm} ref={map} />
             <div className="drone-chip"><i /> <span>Drone ativo</span></div>
             <div className="plot-chip">Canteiro {String(farm.position + 1).padStart(2, '0')}</div>
           </div>
-          <div className="map-footer"><span><i className="legend-dot dot-empty" /> {4 - plantedCount} vazios</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount} crescendo</span><span><i className="legend-dot dot-ready" /> {readyCount} maduros</span></div>
+          <div className="map-footer"><span><i className="legend-dot dot-empty" /> {farm.plots.length - plantedCount} vazios</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount} crescendo</span><span><i className="legend-dot dot-ready" /> {readyCount} maduros</span></div>
         </section>
 
         <section className="panel editor-panel" id="editor" aria-labelledby="editor-title" onKeyDownCapture={(event) => {
