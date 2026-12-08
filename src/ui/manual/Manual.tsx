@@ -1,11 +1,11 @@
 import { ArrowUpRight, BookOpen, Check, Copy, LockKeyhole } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { lessons } from '../../content/manual/pt-BR/lessons';
 import { upgrades, type UpgradeId } from '../../content/upgrades/tree';
 
 type Lesson = keyof typeof lessons;
 
-export function Manual({ unlocked, busy, onUse }: { unlocked: UpgradeId[]; busy: boolean; onUse: (code: string) => void }) {
+export const Manual = memo(function Manual({ unlocked, busy, onUse }: { unlocked: UpgradeId[]; busy: boolean; onUse: (code: string) => void }) {
   const [selected, setSelected] = useState<Lesson>('basics');
   const [copyState, setCopyState] = useState<{ lesson: Lesson; status: 'copied' | 'error' }>();
   const lesson = lessons[selected];
@@ -43,4 +43,4 @@ export function Manual({ unlocked, busy, onUse }: { unlocked: UpgradeId[]; busy:
       {copyState?.lesson === selected && copyState.status === 'error' && <p role="status">Selecione o código acima para copiá-lo.</p>}
     </div>
   </section>;
-}
+});

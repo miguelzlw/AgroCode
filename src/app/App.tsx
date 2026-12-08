@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Radar, Shield, Sprout, Square, Terminal, Wheat } from 'lucide-react';
 import { isHarvestable, type FarmAction } from '../game/simulation/farm';
 import { intruderNames } from '../game/defense/perimeter';
@@ -17,6 +17,7 @@ const CodeEditor = lazy(async () => ({ default: (await import('../ui/editor/Code
 export function App() {
   const [saved] = useState(loadSave);
   const [farm, setFarm] = useState(saved.farm);
+  const latestFarm = useRef(farm);
   const [unlocked, setUnlocked] = useState(saved.unlocked);
   const [code, setCode] = useState(saved.code);
   const [consoleOpen, setConsoleOpen] = useState(false);
@@ -24,6 +25,7 @@ export function App() {
   const map = useRef<MapControls | null>(null);
   const output = useRef<HTMLDivElement>(null);
   const python = usePython(async (action: FarmAction, speed: Speed) => {
+    latestFarm.current = action.state;
     setFarm(action.state);
     const motor = unlocked.includes('motor') && action.command === 'mover' ? 4 / 3 : 1;
     await map.current?.animate(action, speed * motor);
@@ -53,26 +55,28 @@ export function App() {
     if (consoleOpen && output.current) output.current.scrollTop = output.current.scrollHeight;
   }, [consoleOpen, python.logs]);
 
-  function purchase(upgrade: Upgrade) {
+  const purchase = useCallback((upgrade: Upgrade) => {
     if (busy) return;
+    const farm = latestFarm.current;
     const updated = buyUpgrade(upgrade, farm, unlocked);
     if (updated) {
       if (updated.farm.size === farm.size) map.current?.sync(updated.farm);
+      latestFarm.current = updated.farm;
       setFarm(updated.farm);
       setUnlocked(updated.unlocked);
     }
-  }
+  }, [busy, unlocked]);
 
   function run() {
     python.run(code, farm, unlocked);
   }
 
-  function useExample(example: string) {
+  const useExample = useCallback((example: string) => {
     setCode(example);
     const target = document.getElementById('editor');
     target?.scrollIntoView({ block: 'nearest' });
     target?.querySelector<HTMLElement>('.cm-content')?.focus({ preventScroll: true });
-  }
+  }, []);
 
   return <>
     <header className="site-header">
@@ -127,7 +131,7 @@ export function App() {
           <div className="controls">
             <button className="run-button" type="button" onClick={run} disabled={busy || python.runtime !== 'ready' || !code.trim()} title="Ctrl + Enter"><Play size={15} fill="currentColor" /> Executar</button>
             <button className="stop-button" type="button" onClick={python.stop} disabled={python.activity !== 'running'}><Square size={13} /> Parar</button>
-            <div className="speed-options" aria-label="Velocidade de execução">
+            <div className="speed-options" role="group" aria-label="Velocidade de execução">
               {speeds.map((speed) => <button key={speed} type="button" aria-pressed={python.speed === speed} onClick={() => python.changeSpeed(speed)}>{speed}×</button>)}
             </div>
           </div>

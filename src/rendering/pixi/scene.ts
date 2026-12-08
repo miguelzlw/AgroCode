@@ -4,6 +4,7 @@ import { drawBeans, drawCompromisedCrop, drawDrone, drawSoil, drawTerrain, drawW
 import { makePerimeterLayer } from './perimeter';
 
 type Effect = { graphic: Graphics; x: number; y: number; vx: number; vy: number };
+type Stamp = { texture: Sprite['texture']; applyTo: (sprite: Sprite) => void };
 const colors = [0xf9d782, 0xffbd65, 0xe0f9a6, 0xffeb98];
 const ease = (p: number) => p * p * (3 - 2 * p);
 const actionArea = { width: 342, height: 322 };
@@ -22,17 +23,16 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
     width: actionArea.width, height: actionArea.height,
   });
 
-  function makeStamp(graphic: Graphics) {
+  function makeStamp(graphic: Graphics): Stamp {
     const bounds = graphic.getLocalBounds();
     const texture = app.renderer.generateTexture({ target: graphic, resolution });
     const anchor = { x: -bounds.minX / texture.width, y: -bounds.minY / texture.height };
     graphic.destroy();
     return {
       texture,
-      sprite() {
-        const sprite = new Sprite(texture);
+      applyTo(sprite) {
+        sprite.texture = texture;
         sprite.anchor.set(anchor.x, anchor.y);
-        return sprite;
       },
     };
   }
@@ -55,24 +55,22 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
     feijao: [1, 2, 3].map((stage) => makeStamp(drawBeans(stage))),
   };
   const compromisedStamp = makeStamp(drawCompromisedCrop());
-  const drone = droneStamp.sprite();
+  const drone = new Sprite();
+  droneStamp.applyTo(drone);
   const shadow = new Graphics().ellipse(9, 15, 28, 15).fill({ color: 0x182c25, alpha: 0.45 });
-  const plots = plotPoints.map((point, index) => {
-    const cell = new Container();
-    cell.position.set(point.x, point.y);
-    cell.scale.set(plotScale);
-    const crops = { trigo: cropStamps.trigo.map((stamp) => stamp.sprite()), feijao: cropStamps.feijao.map((stamp) => stamp.sprite()) };
-    const compromised = compromisedStamp.sprite();
-    const label = new Text({ text: `0${index + 1}`, style: { fill: 0xe4cfa6, fontSize: 8, fontFamily: 'monospace' } });
+  const plots: { sprite: Sprite; stamp?: Stamp }[] = plotPoints.map((point, index) => {
+    const sprite = new Sprite();
+    sprite.position.set(point.x, point.y);
+    sprite.visible = false;
+    const label = new Text({ text: String(index + 1).padStart(2, '0'), style: { fill: 0xe4cfa6, fontSize: 8, fontFamily: 'monospace' } });
     const soil = drawSoil();
     soil.position.set(point.x, point.y);
     soil.scale.set(plotScale);
     label.position.set(point.x - 47 * plotScale, point.y - 47 * plotScale);
     label.scale.set(plotScale);
     terrain.addChild(soil, label);
-    cell.addChild(...crops.trigo, ...crops.feijao, compromised);
-    farmland.addChild(cell);
-    return { crops, compromised };
+    farmland.addChild(sprite);
+    return { sprite };
   });
   selection.roundRect(-57, -57, 114, 114, 13).stroke({ color: 0xd5fbab, width: 2, alpha: 0.95 });
   selection.roundRect(-60, -60, 120, 120, 15).stroke({ color: 0xcbf396, width: 1, alpha: 0.37 });
@@ -119,22 +117,21 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
   let pulse: Graphics | undefined;
 
   function syncPlots(progress: number, start = farm) {
-    plots.forEach(({ crops, compromised }, index) => {
+    plots.forEach((view, index) => {
       const previous = growStage(start.plots[index], start.tick);
       const current = growStage(farm.plots[index], farm.tick);
       const growing = current > previous && progress < 1 && !reducedMotion.matches;
       const show = growing && progress < 0.18 ? previous : current;
       const visiblePlot = growing && progress < 0.18 ? start.plots[index] : farm.plots[index];
-      const variety = visiblePlot?.compromised ? undefined : visiblePlot?.crop;
-      compromised.visible = Boolean(visiblePlot?.compromised);
+      const stamp = visiblePlot?.compromised ? compromisedStamp : visiblePlot ? cropStamps[visiblePlot.crop][show - 1] : undefined;
+      if (view.stamp !== stamp) {
+        view.stamp = stamp;
+        view.sprite.visible = Boolean(stamp);
+        stamp?.applyTo(view.sprite);
+      }
       const t = Math.max(0, (progress - 0.18) / 0.82);
       const elastic = growing && show === current ? 1 - Math.exp(-5 * t) * Math.cos(t * 10) * 0.55 : 1;
-      for (const [crop, sprites] of Object.entries(crops)) {
-        sprites.forEach((plant, stage) => {
-          plant.visible = crop === variety && stage + 1 === show;
-          if (plant.visible) plant.scale.set(elastic);
-        });
-      }
+      if (stamp) view.sprite.scale.set(plotScale * elastic);
     });
   }
 
@@ -148,7 +145,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
     trail.visible = false;
   }
 
-  function finish() {
+  function finish(renderNow = true) {
     const current = transition;
     transition = undefined;
     clearEffects();
@@ -160,12 +157,12 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
     drone.rotation = 0;
     drone.y = 0;
     app.stop();
-    app.render();
+    if (renderNow) app.render();
     current?.resolve();
   }
 
   function animate(action: FarmAction, speed: number) {
-    finish();
+    if (transition) finish();
     const start = farm;
     farm = action.state;
     const { x, y } = plotPoints[farm.position];
@@ -200,12 +197,13 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
     });
   }
 
-  app.ticker.add(({ deltaMS }) => {
-    frameTime += deltaMS;
+  app.ticker.add(({ elapsedMS }) => {
+    const frame = Math.min(elapsedMS, 125);
+    frameTime += frame;
     const reduced = reducedMotion.matches;
     const bob = reduced ? 0 : Math.sin(frameTime / 230) * 1.6;
     if (!transition) return;
-    transition.elapsed += deltaMS;
+    transition.elapsed += frame;
     const { action, start, elapsed, duration } = transition;
     const p = Math.min(elapsed / duration, 1);
     const destination = plotPoints[farm.position];
@@ -238,7 +236,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
       gain.y = destination.y - 37 - p * 24;
       gain.alpha = Math.min(1, (1 - p) * 2.4);
     }
-    if (p >= 1) finish();
+    if (p >= 1) finish(false);
   });
   finish();
 
