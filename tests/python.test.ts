@@ -4,6 +4,7 @@ import { before, test } from 'node:test';
 import { loadPyodide } from 'pyodide';
 import { lessons } from '../src/content/manual/pt-BR/lessons';
 import { introducePerimeter } from '../src/game/defense/perimeter';
+import { newSeedLab } from '../src/game/defense/seedLab';
 import { applyCommand, expandFarm, newFarm, readFarm, type Command, type Farm, type FarmAction } from '../src/game/simulation/farm';
 
 let python: Awaited<ReturnType<typeof loadPyodide>>;
@@ -26,7 +27,7 @@ function execute(source: string, unlocked: string[] = [], initialFarm = newFarm(
       farm = action.state;
       return action.success;
     },
-    query: (name: string) => JSON.stringify(readFarm(farm, name)),
+    query: (name: string, argument?: string) => JSON.stringify(readFarm(farm, name, argument)),
     on_line: () => {}, on_output: (text: string) => output.push(text), stopped: () => false,
   };
   try {
@@ -122,4 +123,17 @@ test('the defense lesson reads a dictionary and blocks a simulated intruder', ()
   const locked = execute('ativar_cerca("norte")', unlocked.slice(0, -1), farm);
   assert.match(locked.message, /Cerca de pulso/);
   assert.equal(locked.actions.length, 0);
+});
+
+test('the quarantine lesson compares SHA-256 values before using a new lot', () => {
+  const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes', 'sensor', 'cerca', 'quarentena'];
+  const farm = { ...expandFarm(newFarm()), seedLab: newSeedLab() };
+  const inspected = execute(lessons.quarentena.example, unlocked, farm);
+  assert.equal(inspected.status, 'finished', inspected.message);
+  assert.ok(inspected.farm.seedLab.quarantined > 0);
+  assert.equal(inspected.farm.plots.filter((plot: Farm['plots'][number]) => plot?.compromised).length, 0);
+  const unsafe = execute('plantar("feijao")\nisolar_canteiro()\nplantar("feijao")', unlocked, farm);
+  assert.equal(unsafe.actions[0].state.plots[0].compromised, true);
+  assert.equal(unsafe.farm.seedLab.isolated, 1);
+  assert.equal(unsafe.farm.plots[0].compromised, undefined);
 });

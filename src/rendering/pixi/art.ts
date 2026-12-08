@@ -189,6 +189,21 @@ export function drawBeans(stage: number) {
   return g;
 }
 
+export function drawCompromisedCrop() {
+  const g = new Graphics();
+  g.roundRect(-47, -47, 94, 94, 9).fill({ color: 0x65415d, alpha: 0.52 });
+  for (const y of [-26, 0, 26]) {
+    for (const x of [-31, -11, 11, 31]) {
+      g.ellipse(x + 2, y + 3, 5.5, 3).fill(0x493343);
+      path(g, [x, y + 3, x - 2, y - 4, x + 1, y - 8], 0xa384ae, 1.8);
+      g.ellipse(x - 4, y - 5, 3.2, 1.8).fill(0xd388cb);
+      g.ellipse(x + 3, y - 8, 2.8, 1.7).fill(0xe5b9e2);
+    }
+  }
+  g.roundRect(-46, -46, 92, 92, 8).stroke({ width: 1.2, color: 0xd2a7df, alpha: 0.8 });
+  return g;
+}
+
 export function drawDrone() {
   const drone = new Graphics();
   for (const [x, y] of [[-24, -17], [24, -17], [-24, 17], [24, 17]]) {

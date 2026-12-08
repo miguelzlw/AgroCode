@@ -85,6 +85,7 @@ svg { flex: none; }
 .map-footer span { display: flex; align-items: center; gap: 6px; }
 .legend-dot { display: block; width: 7px; height: 7px; border-radius: 50%; }
 .dot-empty { background: #aa8a67; }.dot-growing { background: #a3d47d; }.dot-ready { background: #ebc576; }
+.dot-compromised { background: #d6a2e8; }
 
 .editor-panel { display: flex; flex-direction: column; background: linear-gradient(155deg, #1b2824e8, #192322f4 76%); backdrop-filter: blur(15px); }
 .runtime { display: inline-flex; align-items: center; gap: 7px; font: 10px var(--mono); color: #b9d7b6; white-space: nowrap; }

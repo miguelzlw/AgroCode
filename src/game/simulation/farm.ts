@@ -1,4 +1,5 @@
 import { advancePerimeter, armFence, scanPerimeter, type Perimeter, type Signal } from '../defense/perimeter';
+import { inspectSeed, isSeedCompromised, type SeedLab } from '../defense/seedLab';
 import { fieldRoute, isDirection, moves, type FieldSize } from './field';
 
 export { fieldRoute } from './field';
@@ -8,10 +9,13 @@ export const crops = {
   feijao: { label: 'Feijão', value: 4, waits: 5, companionWaits: 3 },
 } as const;
 export type Crop = keyof typeof crops;
-export type Plot = { crop: Crop; plantedAt: number; companion?: boolean };
+export type Plot = { crop: Crop; plantedAt: number; companion?: boolean; compromised?: boolean };
 
-export type Command = 'mover' | 'plantar' | 'colher' | 'ativar_cerca';
-export type Farm = { size: FieldSize; position: number; tick: number; plots: (Plot | null)[]; credits: number; harvested: number; perimeter?: Perimeter };
+export type Command = 'mover' | 'plantar' | 'colher' | 'ativar_cerca' | 'quarentenar_semente' | 'isolar_canteiro';
+export type Farm = {
+  size: FieldSize; position: number; tick: number; plots: (Plot | null)[]; credits: number; harvested: number;
+  perimeter?: Perimeter; seedLab?: SeedLab;
+};
 export type FarmAction = {
   command: Command;
   state: Farm;
@@ -35,6 +39,10 @@ export function growStage(plot: Plot | null, tick: number) {
   return age >= Math.ceil(waits / 2) ? 2 : 1;
 }
 
+export function isHarvestable(plot: Plot | null, tick: number) {
+  return !plot?.compromised && growStage(plot, tick) === maturity;
+}
+
 export function expandFarm(farm: Farm): Farm {
   if (farm.size === 4) return farm;
   const plots: Farm['plots'] = Array.from({ length: 16 }, () => null);
@@ -47,15 +55,21 @@ export function expandFarm(farm: Farm): Farm {
   return { ...farm, size: 4, position, plots };
 }
 
-export function readFarm(farm: Farm, name: string) {
+export function readFarm(farm: Farm, name: string, argument?: string) {
   const plot = farm.plots[farm.position];
   switch (name) {
     case 'tem_canteiros_vazios': return farm.plots.includes(null);
     case 'canteiro_vazio': return plot === null;
-    case 'pode_colher': return growStage(plot, farm.tick) === maturity;
+    case 'pode_colher': return isHarvestable(plot, farm.tick);
     case 'lado_terreno': return farm.size;
     case 'detectar_invasor': return Boolean(farm.perimeter?.intruder);
     case 'escanear_terreno': return scanPerimeter(farm);
+    case 'canteiro_contaminado': return Boolean(plot?.compromised);
+    case 'escanear_semente': {
+      const crop = argument ?? 'trigo';
+      if (!farm.seedLab || (crop !== 'trigo' && crop !== 'feijao')) return null;
+      return inspectSeed(farm.seedLab, crop);
+    }
     default: throw new Error(`Consulta da fazenda desconhecida: ${name}`);
   }
 }
@@ -89,24 +103,26 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
       }
       success = plot === null;
       if (success) {
-        const planting: Plot = { crop, plantedAt: farm.tick + 1 };
+        const compromised = farm.seedLab ? isSeedCompromised(farm.seedLab) : false;
+        const planting: Plot = { crop, plantedAt: farm.tick + 1, ...(compromised ? { compromised: true } : {}) };
         state.plots[farm.position] = planting;
-        if (crop === 'feijao') {
+        if (farm.seedLab) state.seedLab = { ...farm.seedLab, lot: farm.seedLab.lot + 1 };
+        if (crop === 'feijao' && !compromised) {
           const [x, y] = route[farm.position];
           route.forEach(([column, row], index) => {
             const neighbor = state.plots[index];
-            if (neighbor?.crop === crop && Math.abs(column - x) + Math.abs(row - y) === 1) {
+            if (neighbor?.crop === crop && !neighbor.compromised && Math.abs(column - x) + Math.abs(row - y) === 1) {
               state.plots[index] = { ...neighbor, companion: true };
               planting.companion = true;
             }
           });
         }
       }
-      message = success ? `${crops[crop].label} plantado.` : 'Este canteiro já está ocupado.';
+      message = success ? state.plots[farm.position]?.compromised ? 'O lote contaminou o canteiro. Use isolar_canteiro().' : `${crops[crop].label} plantado.` : 'Este canteiro já está ocupado.';
       break;
     }
     case 'colher':
-      success = growStage(plot, farm.tick) === maturity;
+      success = isHarvestable(plot, farm.tick);
       if (plot && success) {
         const crop = crops[plot.crop];
         state.plots[farm.position] = null;
@@ -114,7 +130,7 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
         state.harvested += 1;
         message = `${crop.label} colhido. +${crop.value} créditos.`;
       } else {
-        message = plot ? 'O cultivo ainda está crescendo.' : 'O canteiro está vazio.';
+        message = plot?.compromised ? 'Isole o canteiro contaminado antes de replantar.' : plot ? 'O cultivo ainda está crescendo.' : 'O canteiro está vazio.';
       }
       break;
     case 'ativar_cerca': {
@@ -124,12 +140,29 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
       message = success ? `Cerca ${argument} ligada.` : 'Escolha um setor válido com a cerca desbloqueada.';
       break;
     }
+    case 'quarentenar_semente': {
+      const lab = farm.seedLab;
+      success = Boolean(lab && isSeedCompromised(lab));
+      if (lab && success) state.seedLab = { ...lab, lot: lab.lot + 1, quarantined: lab.quarantined + 1 };
+      message = success ? 'Lote de sementes em quarentena.' : 'O lote atual passou no teste de integridade.';
+      break;
+    }
+    case 'isolar_canteiro': {
+      const lab = farm.seedLab;
+      success = Boolean(lab && plot?.compromised);
+      if (lab && success) {
+        state.plots[farm.position] = null;
+        state.seedLab = { ...lab, isolated: lab.isolated + 1 };
+      }
+      message = success ? 'Canteiro isolado e liberado para um novo lote.' : 'Este canteiro não precisa de isolamento.';
+      break;
+    }
   }
 
   let signal: Signal | null = null;
   if (success) {
     state.tick += 1;
-    signal = advancePerimeter(state, (current) => growStage(current, state.tick) === maturity);
+    signal = advancePerimeter(state, (current) => isHarvestable(current, state.tick));
   }
   return { command, state, line, success, message, ...(signal ? { signal } : {}) };
 }

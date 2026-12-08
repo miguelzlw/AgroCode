@@ -37,6 +37,8 @@ Depois de aprender `while`, use **Variáveis** para nomear valores e **Decisões
 
 Com **Sensor de perímetro** e **Cerca de pulso**, a fazenda recebe raposas simuladas. `detectar_invasor()` sinaliza uma aproximação, `escanear_terreno()` informa o setor e `ativar_cerca("leste")` estabelece uma barreira temporária. O manual compara a detecção com um IDS e a filtragem por setor com regras de firewall.
 
+**Quarentena** introduz a verificação de integridade. `escanear_semente("feijao")` mostra o SHA-256 esperado e o encontrado para um lote fictício. Use `quarentenar_semente()` para separar um lote alterado ou `isolar_canteiro()` para limpar um cultivo já contaminado.
+
 Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
 
 ## Estrutura e contribuição

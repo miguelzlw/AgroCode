@@ -80,4 +80,11 @@ export const lessons: Record<'basics' | UpgradeId, Lesson> = {
     note: 'Uma regra de firewall permite ou bloqueia tráfego conforme critérios definidos. Aqui a cerca filtra por setor. Se uma raposa escapar com a colheita, o resultado ilustra a saída indevida de dados.',
     example: 'for passo in range(13):\n    if detectar_invasor():\n        alerta = escanear_terreno()\n        ativar_cerca(alerta["setor"])\n    mover()',
   },
+  quarentena: {
+    tab: 'Quarentena',
+    title: 'Confira a integridade antes de plantar',
+    description: 'Compare o hash encontrado com o hash esperado para o lote. Coloque lotes divergentes em quarentena. Se uma semente alterada já contaminou a terra, use isolar_canteiro().',
+    note: 'Um hash resume o conteúdo de dados. Compará-lo com um hash obtido de uma fonte confiável ajuda a detectar alterações. A quarentena separa o item para impedir que ele afete outros recursos.',
+    example: 'for setor in range(lado_terreno()):\n    if canteiro_contaminado():\n        isolar_canteiro()\n    if pode_colher():\n        colher()\n    if canteiro_vazio():\n        lote = escanear_semente("feijao")\n        if lote["hash_encontrado"] != lote["hash_esperado"]:\n            quarentenar_semente()\n        plantar("feijao")\n    mover()',
+  },
 };

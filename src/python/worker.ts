@@ -45,7 +45,7 @@ worker.onmessage = async ({ data }: MessageEvent<Request>) => {
       }
       return action.success;
     },
-    query: (name: string) => JSON.stringify(readFarm(farm, name)),
+    query: (name: string, argument?: string) => JSON.stringify(readFarm(farm, name, argument)),
     on_line: (line: number) => {
       const now = performance.now();
       if (now - lastTrace < 40) return;

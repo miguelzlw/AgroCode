@@ -1,5 +1,5 @@
 export type UpgradeId = 'repeticao' | 'variaveis' | 'decisoes' | 'percurso' | 'expansao'
-  | 'listas' | 'dicionarios' | 'funcoes' | 'motor' | 'sensor' | 'cerca';
+  | 'listas' | 'dicionarios' | 'funcoes' | 'motor' | 'sensor' | 'cerca' | 'quarentena';
 
 export type Upgrade = {
   id: UpgradeId;
@@ -22,6 +22,7 @@ export const upgrades: Upgrade[] = [
   { id: 'motor', name: 'Motor ágil', description: 'Melhoria opcional de deslocamento', price: 4, requires: 'expansao', stage: 5 },
   { id: 'sensor', name: 'Sensor de perímetro', description: 'Detecte aproximações e consulte o setor', price: 6, requires: 'funcoes', stage: 6 },
   { id: 'cerca', name: 'Cerca de pulso', description: 'Programe barreiras e proteja a colheita', price: 6, requires: 'sensor', stage: 6 },
+  { id: 'quarentena', name: 'Quarentena', description: 'Verifique a assinatura dos lotes de sementes', price: 8, requires: 'cerca', stage: 7 },
 ];
 
 export const totalStages = Math.max(...upgrades.map(({ stage }) => stage));

@@ -1,6 +1,6 @@
 import { Application, Container, Graphics, Rectangle, Sprite, Text } from 'pixi.js';
 import { fieldRoute, growStage, type Farm, type FarmAction } from '../../game/simulation/farm';
-import { drawBeans, drawDrone, drawSoil, drawTerrain, drawWheat, worldSize } from './art';
+import { drawBeans, drawCompromisedCrop, drawDrone, drawSoil, drawTerrain, drawWheat, worldSize } from './art';
 import { makePerimeterLayer } from './perimeter';
 
 type Effect = { graphic: Graphics; x: number; y: number; vx: number; vy: number };
@@ -54,13 +54,15 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
     trigo: [1, 2, 3].map((stage) => makeStamp(drawWheat(stage))),
     feijao: [1, 2, 3].map((stage) => makeStamp(drawBeans(stage))),
   };
+  const compromisedStamp = makeStamp(drawCompromisedCrop());
   const drone = droneStamp.sprite();
   const shadow = new Graphics().ellipse(9, 15, 28, 15).fill({ color: 0x182c25, alpha: 0.45 });
   const plots = plotPoints.map((point, index) => {
     const cell = new Container();
     cell.position.set(point.x, point.y);
     cell.scale.set(plotScale);
-    const crop = { trigo: cropStamps.trigo.map((stamp) => stamp.sprite()), feijao: cropStamps.feijao.map((stamp) => stamp.sprite()) };
+    const crops = { trigo: cropStamps.trigo.map((stamp) => stamp.sprite()), feijao: cropStamps.feijao.map((stamp) => stamp.sprite()) };
+    const compromised = compromisedStamp.sprite();
     const label = new Text({ text: `0${index + 1}`, style: { fill: 0xe4cfa6, fontSize: 8, fontFamily: 'monospace' } });
     const soil = drawSoil();
     soil.position.set(point.x, point.y);
@@ -68,9 +70,9 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
     label.position.set(point.x - 47 * plotScale, point.y - 47 * plotScale);
     label.scale.set(plotScale);
     terrain.addChild(soil, label);
-    cell.addChild(...crop.trigo, ...crop.feijao);
+    cell.addChild(...crops.trigo, ...crops.feijao, compromised);
     farmland.addChild(cell);
-    return crop;
+    return { crops, compromised };
   });
   selection.roundRect(-57, -57, 114, 114, 13).stroke({ color: 0xd5fbab, width: 2, alpha: 0.95 });
   selection.roundRect(-60, -60, 120, 120, 15).stroke({ color: 0xcbf396, width: 1, alpha: 0.37 });
@@ -117,12 +119,14 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
   let pulse: Graphics | undefined;
 
   function syncPlots(progress: number, start = farm) {
-    plots.forEach((crops, index) => {
+    plots.forEach(({ crops, compromised }, index) => {
       const previous = growStage(start.plots[index], start.tick);
       const current = growStage(farm.plots[index], farm.tick);
       const growing = current > previous && progress < 1 && !reducedMotion.matches;
       const show = growing && progress < 0.18 ? previous : current;
-      const variety = (growing && progress < 0.18 ? start.plots[index] : farm.plots[index])?.crop;
+      const visiblePlot = growing && progress < 0.18 ? start.plots[index] : farm.plots[index];
+      const variety = visiblePlot?.compromised ? undefined : visiblePlot?.crop;
+      compromised.visible = Boolean(visiblePlot?.compromised);
       const t = Math.max(0, (progress - 0.18) / 0.82);
       const elastic = growing && show === current ? 1 - Math.exp(-5 * t) * Math.cos(t * 10) * 0.55 : 1;
       for (const [crop, sprites] of Object.entries(crops)) {
@@ -249,7 +253,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
       finish();
       app.destroy(true, { children: true });
       backdrop.remove();
-      for (const stamp of [...cropStamps.trigo, ...cropStamps.feijao, droneStamp]) stamp.texture.destroy(true);
+      for (const stamp of [...cropStamps.trigo, ...cropStamps.feijao, droneStamp, compromisedStamp]) stamp.texture.destroy(true);
     },
   };
 }

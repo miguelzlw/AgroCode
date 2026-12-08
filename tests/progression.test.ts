@@ -1,10 +1,12 @@
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { upgrades } from '../src/content/upgrades/tree';
 import { applyCommand, fieldRoute, growStage, maturity, newFarm } from '../src/game/simulation/farm';
 import { loadSave } from '../src/persistence/save';
 import { buyUpgrade } from '../src/progression/purchase';
 import { introducePerimeter, scanPerimeter } from '../src/game/defense/perimeter';
+import { inspectSeed, newSeedLab } from '../src/game/defense/seedLab';
 
 test('upgrades debit only once and require their parents', () => {
   const farm = { ...newFarm(), credits: 8 };
@@ -86,4 +88,19 @@ test('the first fox can be detected, filtered by sector or allowed to take one c
   assert.equal(breach.perimeter?.lost, 1);
   assert.equal(breach.plots.filter(Boolean).length, farm.plots.filter(Boolean).length - 1);
   assert.equal(advance(introducePerimeter(newFarm(), false), 8).perimeter?.intruder, null);
+});
+
+test('seed fingerprints match the fictional payloads and inspection has no cost', () => {
+  const laboratory = newSeedLab();
+  const bad = inspectSeed(laboratory, 'trigo');
+  const digest = (state: string) => createHash('sha256').update(`agrocode:v1:trigo:${state}`).digest('hex');
+  assert.equal(bad.hash_esperado, digest('integro'));
+  assert.equal(bad.hash_encontrado, digest('alterado'));
+  assert.equal(laboratory.lot, 1);
+  const farm = { ...newFarm(), seedLab: laboratory };
+  const isolated = applyCommand(farm, 'quarentenar_semente', 1).state;
+  assert.ok(isolated.seedLab);
+  const good = inspectSeed(isolated.seedLab, 'trigo');
+  assert.equal(good.hash_encontrado, good.hash_esperado);
+  assert.equal(applyCommand(isolated, 'quarentenar_semente', 2).success, false);
 });

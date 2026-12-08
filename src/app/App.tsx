@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Radar, Shield, Sprout, Square, Terminal, Wheat } from 'lucide-react';
-import { growStage, maturity, type FarmAction } from '../game/simulation/farm';
+import { isHarvestable, type FarmAction } from '../game/simulation/farm';
 import { progressionStage, totalStages, upgrades, type Upgrade } from '../content/upgrades/tree';
 import { loadSave, writeSave } from '../persistence/save';
 import { buyUpgrade, canBuyUpgrade } from '../progression/purchase';
@@ -28,8 +28,9 @@ export function App() {
     await map.current?.animate(action, speed * motor);
   });
   const busy = python.activity !== 'idle';
-  const readyCount = farm.plots.filter((plot) => growStage(plot, farm.tick) === maturity).length;
+  const readyCount = farm.plots.filter((plot) => isHarvestable(plot, farm.tick)).length;
   const plantedCount = farm.plots.filter((plot) => plot !== null).length;
+  const compromisedCount = farm.plots.filter((plot) => plot?.compromised).length;
   const latestLog = python.logs.at(-1);
   const nextUpgrade = upgrades.find((upgrade) => upgrade.id !== 'motor' && canBuyUpgrade(upgrade, unlocked, farm.credits));
   const stage = progressionStage(unlocked);
@@ -42,6 +43,7 @@ export function App() {
   if (stage >= 5) nextObjective = 'Use listas, dicionários e funções para organizar as rotinas do drone.';
   if (stage >= 6) nextObjective = unlocked.includes('cerca')
     ? 'Use o sensor para ligar a cerca no setor da aproximação.' : 'Consulte o manual do sensor e prepare a cerca de pulso.';
+  if (stage >= 7) nextObjective = 'Confira a integridade dos lotes antes de plantar.';
   if (nextUpgrade) nextObjective = `Compre ${nextUpgrade.name} na árvore para avançar.`;
 
   useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
@@ -102,8 +104,10 @@ export function App() {
             </div>}
             <div className="plot-chip">Canteiro {String(farm.position + 1).padStart(2, '0')}</div>
           </div>
-          <div className="map-footer"><span><i className="legend-dot dot-empty" /> {farm.plots.length - plantedCount} vazios</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount} crescendo</span><span><i className="legend-dot dot-ready" /> {readyCount} maduros</span></div>
-          {farm.perimeter && <div className="defense-footer"><span><Shield size={13} /> {farm.perimeter.blocked} bloqueios</span><span>{farm.perimeter.lost} colheitas perdidas</span></div>}
+          <div className="map-footer"><span><i className="legend-dot dot-empty" /> {farm.plots.length - plantedCount} vazios</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount - compromisedCount} crescendo</span><span><i className="legend-dot dot-ready" /> {readyCount} maduros</span>
+            {compromisedCount > 0 && <span><i className="legend-dot dot-compromised" /> {compromisedCount} contaminados</span>}</div>
+          {farm.perimeter && <div className="defense-footer"><span><Shield size={13} /> {farm.perimeter.blocked} bloqueios</span><span>{farm.perimeter.lost} colheitas perdidas</span>
+            {farm.seedLab && <span>{farm.seedLab.quarantined} lotes isolados</span>}</div>}
         </section>
 
         <section className="panel editor-panel" id="editor" aria-labelledby="editor-title" onKeyDownCapture={(event) => {

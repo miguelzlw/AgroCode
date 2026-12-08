@@ -4,7 +4,7 @@ import operator
 import reprlib
 import sys
 
-COMMANDS = frozenset(("mover", "plantar", "colher", "ativar_cerca"))
+COMMANDS = frozenset(("mover", "plantar", "colher", "ativar_cerca", "quarentenar_semente", "isolar_canteiro"))
 QUERIES = {
     "tem_canteiros_vazios": "repeticao",
     "pode_colher": "variaveis",
@@ -12,13 +12,16 @@ QUERIES = {
     "lado_terreno": "percurso",
     "detectar_invasor": "sensor",
     "escanear_terreno": "sensor",
+    "escanear_semente": "quarentena",
+    "canteiro_contaminado": "quarentena",
 }
 UPGRADE_NAMES = {"repeticao": "Repetição", "variaveis": "Variáveis", "decisoes": "Decisões",
                  "percurso": "Percurso contado", "expansao": "Expansão", "listas": "Listas",
                  "dicionarios": "Dicionários", "funcoes": "Funções", "sensor": "Sensor de perímetro",
-                 "cerca": "Cerca de pulso"}
+                 "cerca": "Cerca de pulso", "quarentena": "Quarentena"}
 BUILTINS = {"print": "variaveis", "range": "percurso", "len": "listas"}
 COMMAND_ARGUMENTS = {"mover": "percurso", "plantar": "expansao", "ativar_cerca": "cerca"}
+COMMAND_LEVEL = {"ativar_cerca": "cerca", "quarentenar_semente": "quarentena", "isolar_canteiro": "quarentena"}
 FILENAME = "fazenda.py"
 
 
@@ -41,6 +44,10 @@ def validate(tree, unlocked):
             name = node.func.id if isinstance(node.func, ast.Name) else None
             if name in QUERIES:
                 require(QUERIES[name], unlocked, node.lineno)
+                max_args = 1 if name == "escanear_semente" else 0
+                if node.keywords or len(node.args) > max_args:
+                    raise LessonError(node.lineno, f"Confira os argumentos de {name}() no Manual.")
+                continue
             elif name in BUILTINS:
                 require(BUILTINS[name], unlocked, node.lineno)
                 argument_range = {"print": range(7), "range": range(1, 4), "len": range(1, 2)}
@@ -55,8 +62,9 @@ def validate(tree, unlocked):
                 continue
             elif name not in COMMANDS:
                 raise LessonError(node.lineno, "Use os comandos liberados no Manual.")
+            if name in COMMAND_LEVEL:
+                require(COMMAND_LEVEL[name], unlocked, node.lineno)
             if name == "ativar_cerca" and not node.args:
-                require("cerca", unlocked, node.lineno)
                 raise LessonError(node.lineno, "Indique um setor, como ativar_cerca(\"leste\").")
             if name in COMMAND_ARGUMENTS and len(node.args) == 1 and not node.keywords:
                 require(COMMAND_ARGUMENTS[name], unlocked, node.lineno)
@@ -168,7 +176,11 @@ def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
         return perform
 
     def read(name):
-        return lambda: json.loads(query(name))
+        def inspect(*args):
+            if name == "escanear_semente" and args and args[0] not in ("trigo", "feijao"):
+                raise LessonError(sys._getframe(1).f_lineno, "Escolha trigo ou feijao para inspecionar um lote.")
+            return json.loads(query(name, *args))
+        return inspect
 
     def show(*values):
         nonlocal output_count
