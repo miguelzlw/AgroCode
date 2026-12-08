@@ -57,4 +57,13 @@ Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, 
 
 Para contribuir, rode `npm test` e `npm run build`. Confira no navegador a primeira colheita, a compra de Repetição e os roteiros do manual.
 
+Para repetir os testes de interface do build de produção, instale o Chromium do Playwright e execute a suíte.
+
+```sh
+npx playwright install chromium
+npm run test:browser
+```
+
+Se já tiver um Chromium compatível, defina `PLAYWRIGHT_EXECUTABLE_PATH` com o caminho do executável. A suíte usa um servidor local na porta 4175 e cobre a primeira colheita, a execução passo a passo no celular e a ronda avançada.
+
 O código e a arte do projeto usam a [licença MIT](LICENSE). As dependências conservam suas licenças. A distribuição inclui [Pyodide, licenciado sob MPL 2.0](https://github.com/pyodide/pyodide/tree/0.28.3), e sua biblioteca padrão [CPython](https://docs.python.org/3.13/license.html). Os [avisos de terceiros](public/third-party.txt) acompanham o build.
