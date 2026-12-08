@@ -160,6 +160,8 @@ def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
             if steps > 12_000:
                 raise LessonError(last_line, "O laço ficou repetindo sem agir. Confira a condição de parada.")
             on_line(last_line)
+            if stopped():
+                raise KeyboardInterrupt
         return trace
 
     def action(name):

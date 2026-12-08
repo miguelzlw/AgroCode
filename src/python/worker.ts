@@ -1,6 +1,6 @@
 import type { loadPyodide } from 'pyodide';
 import { applyCommand, readFarm, type Command } from '../game/simulation/farm';
-import { permitCell, stopCell, type Request, type Response } from './bridge';
+import { linePermitCell, permitCell, stepModeCell, stopCell, type Request, type Response } from './bridge';
 import runner from './runner.py?raw';
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -47,6 +47,13 @@ worker.onmessage = async ({ data }: MessageEvent<Request>) => {
     },
     query: (name: string, argument?: string) => JSON.stringify(readFarm(farm, name, argument)),
     on_line: (line: number) => {
+      if (Atomics.load(control, stepModeCell) === 1 && Atomics.exchange(control, linePermitCell, 0) === 0) {
+        send({ type: 'paused', id, line });
+        while (!stopped() && Atomics.load(control, stepModeCell) === 1 && Atomics.exchange(control, linePermitCell, 0) === 0) {
+          Atomics.wait(control, linePermitCell, 0, 120);
+        }
+      }
+      if (stopped()) return;
       const now = performance.now();
       if (now - lastTrace < 40) return;
       lastTrace = now;

@@ -33,3 +33,5 @@ Cada ação bem-sucedida avança um passo de tempo. As consultas devolvem valore
 ## Execução e recuperação
 
 Use **1×**, **2×** ou **5×** para controlar a apresentação. O programa produz o mesmo resultado em qualquer velocidade. **Parar** mantém as ações já aplicadas. Erros de sintaxe e de uso aparecem na área **Saída**, com a linha correspondente marcada no editor. O terreno, os desbloqueios e o rascunho são gravados no navegador.
+
+Use **Passo** para executar uma instrução de cada vez. A seleção âmbar indica a próxima linha. Clique em **Pausar** durante uma execução para suspender o programa antes da próxima instrução. Quando o programa estiver em pausa, **Continuar** retoma o ritmo normal.

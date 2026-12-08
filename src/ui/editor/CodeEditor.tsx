@@ -6,7 +6,7 @@ import { tags } from '@lezer/highlight';
 import CodeMirror from '@uiw/react-codemirror';
 import { useEffect, useState } from 'react';
 
-const mark = StateEffect.define<{ number: number; error: boolean } | null>();
+const mark = StateEffect.define<{ number: number; kind: 'error' | 'paused' | 'execution' } | null>();
 const markedLine = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(value, transaction) {
@@ -16,7 +16,7 @@ const markedLine = StateField.define<DecorationSet>({
         if (!effect.value || effect.value.number > transaction.state.doc.lines) return Decoration.none;
         const line = transaction.state.doc.line(effect.value.number);
         return Decoration.set([Decoration.line({ attributes: {
-          class: effect.value.error ? 'code-error-line' : 'code-execution-line',
+          class: `code-${effect.value.kind}-line`,
           'data-program-line': String(effect.value.number),
         } }).range(line.from)]);
       }
@@ -49,8 +49,8 @@ const extensions = [python(), markedLine, EditorView.contentAttributes.of({ 'ari
 ]))];
 const editorSetup = { foldGutter: false, highlightSelectionMatches: false, autocompletion: false };
 
-export function CodeEditor({ code, onChange, activeLine, errorLine, busy }: {
-  code: string; onChange: (value: string) => void; activeLine: number | null; errorLine: number | null; busy: boolean;
+export function CodeEditor({ code, onChange, activeLine, errorLine, busy, paused }: {
+  code: string; onChange: (value: string) => void; activeLine: number | null; errorLine: number | null; busy: boolean; paused: boolean;
 }) {
   const [view, setView] = useState<EditorView | null>(null);
 
@@ -58,11 +58,12 @@ export function CodeEditor({ code, onChange, activeLine, errorLine, busy }: {
     if (!view) return;
     const number = errorLine ?? activeLine;
     const valid = number !== null && number <= view.state.doc.lines && number >= 1;
+    const kind = errorLine !== null ? 'error' : paused ? 'paused' : 'execution';
     view.dispatch({ effects: [
-      mark.of(valid ? { number, error: errorLine !== null } : null),
+      mark.of(valid ? { number, kind } : null),
       ...(valid ? [EditorView.scrollIntoView(view.state.doc.line(number).from, { y: 'nearest', yMargin: 12 })] : []),
     ] });
-  }, [view, activeLine, errorLine]);
+  }, [view, activeLine, errorLine, paused]);
 
   return <CodeMirror
     value={code}

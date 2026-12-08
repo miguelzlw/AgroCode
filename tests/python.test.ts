@@ -14,8 +14,9 @@ before(async () => {
   python.runPython(await readFile(new URL('../src/python/runner.py', import.meta.url), 'utf8'));
 });
 
-function execute(source: string, unlocked: string[] = [], initialFarm = newFarm()) {
+function execute(source: string, unlocked: string[] = [], initialFarm = newFarm(), stopAtLine?: number) {
   let farm = initialFarm;
+  let interrupted = false;
   const actions: FarmAction[] = [];
   const output: string[] = [];
   const scope = python.runPython("{'execute': execute}");
@@ -28,7 +29,8 @@ function execute(source: string, unlocked: string[] = [], initialFarm = newFarm(
       return action.success;
     },
     query: (name: string, argument?: string) => JSON.stringify(readFarm(farm, name, argument)),
-    on_line: () => {}, on_output: (text: string) => output.push(text), stopped: () => false,
+    on_line: (line: number) => { if (line === stopAtLine) interrupted = true; },
+    on_output: (text: string) => output.push(text), stopped: () => interrupted,
   };
   try {
     for (const [key, value] of Object.entries(bindings)) scope.set(key, value);
@@ -71,6 +73,14 @@ test('a loop without field actions ends with a useful error', () => {
   const runaway = execute('while True:\n    pass', ['repeticao']);
   assert.equal(runaway.status, 'error');
   assert.match(runaway.message, /sem agir/);
+});
+
+test('stopping on the next traced line leaves its action unapplied', () => {
+  const stopped = execute('mover()\nplantar()\nmover()', [], newFarm(), 2);
+  assert.equal(stopped.status, 'stopped');
+  assert.equal(stopped.farm.position, 1);
+  assert.equal(stopped.farm.tick, 1);
+  assert.deepEqual(stopped.actions.map(({ command }: FarmAction) => command), ['mover']);
 });
 
 test('for visits each tile and the expansion lesson grows beans on the 4 × 4 field', () => {

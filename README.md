@@ -45,7 +45,7 @@ Com **Sensor de perímetro** e **Cerca de pulso**, a fazenda recebe raposas simu
 
 Veja o [roteiro completo e a API da fazenda](docs/api-da-fazenda.md).
 
-Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
+Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×**. Use **Passo** para executar linha por linha, **Pausar** para suspender a execução e **Parar** para encerrá-la. **Ctrl + Enter** ou **⌘ + Enter** executa ou retoma o programa a partir do editor. O terreno, o código e os desbloqueios são gravados no navegador.
 
 ## Estrutura e contribuição
 

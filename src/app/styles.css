@@ -100,15 +100,16 @@ svg { flex: none; }
 .editor-loading { padding: 16px; color: var(--soft); font: 12px var(--mono); }
 .source-editor { width: 100%; height: 100%; }
 .code-execution-line { background: #bcf69926 !important; box-shadow: inset 2px 0 #c6f5a4; }
+.code-paused-line { background: #edc8812b !important; box-shadow: inset 2px 0 #edc881; }
 .code-error-line { background: #f3a18225 !important; box-shadow: inset 2px 0 #f3a182; }
 .controls { display: flex; align-items: center; gap: 8px; padding: 11px 12px; border-top: 1px solid var(--border); }
-.run-button, .stop-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 7px; height: 35px; padding: 0 11px; white-space: nowrap; font-size: 12px; font-weight: 820; }
+.run-button, .stop-button, .debug-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 7px; height: 35px; padding: 0 11px; white-space: nowrap; font-size: 12px; font-weight: 820; }
 .run-button { background: var(--mint); border: 1px solid #c9f9ac; color: #1d3222; }
 .run-button:not(:disabled):hover { background: #dcffc4; }
 .run-button:disabled { background: #344939; border-color: #45604a; color: #aec2ad; }
-.stop-button { background: #25332e; border: 1px solid #415247; color: #d9e9dd; }
-.stop-button:hover:not(:disabled) { background: #364a40; }
-.stop-button:disabled { background: transparent; border-color: #35463d; color: #899e91; }
+.stop-button, .debug-button { background: #25332e; border: 1px solid #415247; color: #d9e9dd; }
+.stop-button:hover:not(:disabled), .debug-button:hover:not(:disabled) { background: #364a40; }
+.stop-button:disabled, .debug-button:disabled { background: transparent; border-color: #35463d; color: #899e91; }
 .speed-options { display: flex; gap: 2px; align-items: center; margin-left: auto; padding: 3px; border: 1px solid #36483d; background: #131e1b; border-radius: 7px; }
 .speed-options button { min-width: 27px; height: 27px; color: #b0c4b4; border-radius: 4px; font: 11px var(--mono); }
 .speed-options button:hover { background: #28382f; }
@@ -188,15 +189,17 @@ svg { flex: none; }
   .mobile-execution code { color: #e1edda; margin-left: 5px; }
   .mobile-execution button { display: flex; flex: none; align-items: center; gap: 5px; padding: 4px 6px; border: 1px solid #546c56; border-radius: 4px; color: #e9f4e6; }
   .mobile-execution button:disabled { color: #9ab09c; }
+  .map-run-buttons { display: flex; flex: none; gap: 4px; }
   .code-area { min-height: 236px; }
   .guides-grid { margin-top: 13px; }
   .guides-grid > #manual { position: static; }
 }
+@media (max-width: 420px) { .debug-button span { display: none; } }
 @media (max-width: 360px) {
   .map-footer { gap: 7px 12px; }
   .map-footer, .credits { font-size: 10px; }
   .controls { gap: 5px; }
-  .run-button, .stop-button { padding: 0 8px; }
+  .run-button, .stop-button, .debug-button { padding: 0 8px; }
   .speed-options button { min-width: 23px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; } }

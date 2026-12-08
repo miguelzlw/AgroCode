@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Play, Radar, Shield, Sprout, Square, Terminal, Wheat } from 'lucide-react';
+import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, Grid2X2, Pause, Play, Radar, Shield, Sprout, Square, StepForward, Terminal, Wheat } from 'lucide-react';
 import { isHarvestable, type FarmAction } from '../game/simulation/farm';
 import { intruderNames } from '../game/defense/perimeter';
 import { progressionStage, totalStages, upgrades, type Upgrade, type UpgradeId } from '../content/upgrades/tree';
@@ -34,6 +34,9 @@ export function App() {
     await map.current?.animate(action, speed * motor);
   });
   const busy = python.activity !== 'idle';
+  const paused = python.activity === 'paused';
+  const debugging = python.activity === 'running';
+  const debugLabel = debugging ? python.pauseRequested ? 'Aguardando pausa' : 'Pausar' : 'Passo';
   const readyCount = farm.plots.filter((plot) => isHarvestable(plot, farm.tick)).length;
   const plantedCount = farm.plots.filter((plot) => plot !== null).length;
   const compromisedCount = farm.plots.filter((plot) => plot?.compromised).length;
@@ -74,9 +77,13 @@ export function App() {
     }
   }, [busy, unlocked]);
 
-  function run() {
+  function run(step = false) {
+    if (paused) {
+      python.resume(step);
+      return;
+    }
     if (busy || python.runtime !== 'ready' || !code.trim()) return;
-    python.run(code, farm, unlocked);
+    python.run(code, farm, unlocked, step);
     if (window.matchMedia('(max-width: 720px)').matches) mapPanel.current?.scrollIntoView({ block: 'start' });
   }
 
@@ -121,8 +128,14 @@ export function App() {
             <div className="plot-chip">Canteiro {String(farm.position + 1).padStart(2, '0')}</div>
           </div>
           {busy && <div className="mobile-execution">
-            <span>{python.line === null ? 'Executando…' : `Linha ${python.line}`} {python.line !== null && <code>{sourceLines[python.line - 1]?.trim()}</code>}</span>
-            <button type="button" onClick={python.stop} disabled={python.activity !== 'running'} aria-label="Parar execução no mapa"><Square size={12} /> Parar</button>
+            <span>{python.line === null ? 'Executando…' : `${paused ? 'Em pausa na linha' : 'Linha'} ${python.line}`} {python.line !== null && <code>{sourceLines[python.line - 1]?.trim()}</code>}</span>
+            <div className="map-run-buttons">
+              {paused && <>
+                <button type="button" onClick={() => run(true)} aria-label="Passo no mapa"><StepForward size={14} /></button>
+                <button type="button" onClick={() => run()} aria-label="Continuar no mapa"><Play size={13} /></button>
+              </>}
+              <button type="button" onClick={python.stop} disabled={python.activity === 'stopping'} aria-label="Parar execução no mapa"><Square size={12} /> Parar</button>
+            </div>
           </div>}
           <div className="map-footer"><span><i className="legend-dot dot-empty" /> {quantity(farm.plots.length - plantedCount, 'vazio', 'vazios')}</span><span><i className="legend-dot dot-growing" /> {plantedCount - readyCount - compromisedCount} crescendo</span><span><i className="legend-dot dot-ready" /> {quantity(readyCount, 'maduro', 'maduros')}</span>
             {compromisedCount > 0 && <span><i className="legend-dot dot-compromised" /> {quantity(compromisedCount, 'contaminado', 'contaminados')}</span>}</div>
@@ -137,13 +150,18 @@ export function App() {
           <div className="panel-header"><div className="pane-title"><Code2 size={18} /><h2 id="editor-title">Editor Python</h2></div>
             <span className={`runtime ${python.runtime}`}><i />{python.runtime === 'ready' ? 'Python pronto' : python.runtime === 'loading' ? 'Iniciando Python' : 'Python indisponível'}</span>
           </div>
-          <div className="filebar"><span><Code2 size={14} /> fazenda.py</span>{python.line !== null && <span className="active-line-text">Linha {python.line}</span>}</div>
+          <div className="filebar"><span><Code2 size={14} /> fazenda.py</span>{python.line !== null && <span className="active-line-text">{paused ? 'Próxima linha' : 'Linha'} {python.line}</span>}</div>
           <div className="code-area"><Suspense fallback={<p className="editor-loading">Carregando editor…</p>}>
-            <CodeEditor code={code} onChange={setCode} activeLine={python.line} errorLine={python.errorLine} busy={busy} />
+            <CodeEditor code={code} onChange={setCode} activeLine={python.line} errorLine={python.errorLine} busy={busy} paused={paused} />
           </Suspense></div>
           <div className="controls">
-            <button className="run-button" type="button" onClick={run} disabled={busy || python.runtime !== 'ready' || !code.trim()} title="Ctrl + Enter"><Play size={15} fill="currentColor" /> Executar</button>
-            <button className="stop-button" type="button" onClick={python.stop} disabled={python.activity !== 'running'}><Square size={13} /> Parar</button>
+            <button className="run-button" type="button" onClick={() => run()} disabled={!paused && (busy || python.runtime !== 'ready' || !code.trim())} title="Ctrl + Enter"><Play size={15} fill="currentColor" /> {paused ? 'Continuar' : 'Executar'}</button>
+            <button className="debug-button" type="button" aria-label={debugLabel} title={debugLabel}
+              disabled={python.runtime !== 'ready' || python.activity === 'stopping' || python.pauseRequested || !code.trim()}
+              onClick={() => debugging ? python.pause() : run(true)}>
+              {debugging ? <Pause size={15} /> : <StepForward size={15} />}<span>{debugging ? 'Pausar' : 'Passo'}</span>
+            </button>
+            <button className="stop-button" type="button" onClick={python.stop} disabled={!busy || python.activity === 'stopping'}><Square size={13} /> Parar</button>
             <div className="speed-options" role="group" aria-label="Velocidade de execução">
               {speeds.map((speed) => <button key={speed} type="button" aria-pressed={python.speed === speed} onClick={() => python.changeSpeed(speed)}>{speed}×</button>)}
             </div>

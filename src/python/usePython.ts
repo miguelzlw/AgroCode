@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Farm, FarmAction } from '../game/simulation/farm';
 import type { UpgradeId } from '../content/upgrades/tree';
-import { permitCell, stopCell, type Request, type Response, type Speed } from './bridge';
+import { controlCells, linePermitCell, permitCell, stepModeCell, stopCell, type Request, type Response, type Speed } from './bridge';
 
 type Runtime = 'loading' | 'ready' | 'unavailable';
-type Activity = 'idle' | 'running' | 'stopping';
+type Activity = 'idle' | 'running' | 'paused' | 'stopping';
 type Log = { text: string; kind: 'info' | 'good' | 'warn'; id: number };
 type Session = { id: number; control: Int32Array; timeout?: number };
 
 export function usePython(onAction: (action: FarmAction, speed: Speed) => Promise<void>) {
   const [runtime, setRuntime] = useState<Runtime>('loading');
   const [activity, setActivity] = useState<Activity>('idle');
+  const [pauseRequested, setPauseRequested] = useState(false);
   const [line, setLine] = useState<number | null>(null);
   const [errorLine, setErrorLine] = useState<number | null>(null);
   const [logs, setLogs] = useState<Log[]>([]);
@@ -35,6 +36,7 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
       clearTimeout(startupTimeout);
       setRuntime('unavailable');
       setActivity('idle');
+      setPauseRequested(false);
       setLine(null);
       if (session.current) clearTimeout(session.current.timeout);
       session.current = null;
@@ -67,6 +69,12 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
 
       if (data.type === 'line') {
         if (Atomics.load(running.control, stopCell) === 0) setLine(data.line);
+      } else if (data.type === 'paused') {
+        if (Atomics.load(running.control, stopCell) === 1) return;
+        setLine(data.line);
+        setActivity('paused');
+        setPauseRequested(false);
+        log(`Próxima instrução na linha ${data.line}.`);
       } else if (data.type === 'output') {
         log(data.message);
       } else if (data.type === 'action') {
@@ -84,6 +92,7 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
         clearTimeout(running.timeout);
         session.current = null;
         setActivity('idle');
+        setPauseRequested(false);
         setLine(null);
         setErrorLine(data.line ?? null);
         const location = data.line ? `Linha ${data.line}. ` : '';
@@ -100,23 +109,47 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
     };
   }, [generation]);
 
-  function run(source: string, farm: Farm, unlocked: UpgradeId[]) {
+  function run(source: string, farm: Farm, unlocked: UpgradeId[], step = false) {
     if (runtime !== 'ready' || !worker.current || session.current || !source.trim()) return;
-    const control = new Int32Array(new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT));
+    const control = new Int32Array(new SharedArrayBuffer(controlCells * Int32Array.BYTES_PER_ELEMENT));
+    if (step) {
+      Atomics.store(control, stepModeCell, 1);
+      Atomics.store(control, linePermitCell, 1);
+    }
     const id = ++nextId.current;
     session.current = { id, control };
     setActivity('running');
+    setPauseRequested(step);
     setErrorLine(null);
     setLogs([]);
     log('Executando fazenda.py…');
     worker.current.postMessage({ type: 'run', id, source, farm, unlocked, control: control.buffer as SharedArrayBuffer } satisfies Request);
   }
 
+  function pause() {
+    const running = session.current;
+    if (!running || activity !== 'running') return;
+    Atomics.store(running.control, stepModeCell, 1);
+    setPauseRequested(true);
+  }
+
+  function resume(step: boolean) {
+    const running = session.current;
+    if (!running || activity !== 'paused') return;
+    Atomics.store(running.control, stepModeCell, step ? 1 : 0);
+    if (step) Atomics.store(running.control, linePermitCell, 1);
+    Atomics.notify(running.control, linePermitCell);
+    setPauseRequested(step);
+    setActivity('running');
+  }
+
   function stop() {
     const running = session.current;
     if (!running || Atomics.exchange(running.control, stopCell, 1)) return;
     setActivity('stopping');
+    setPauseRequested(false);
     Atomics.notify(running.control, permitCell);
+    Atomics.notify(running.control, linePermitCell);
     running.timeout = window.setTimeout(() => {
       if (session.current !== running) return;
       setActivity('idle');
@@ -127,7 +160,7 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
     }, 850);
   }
 
-  return { runtime, activity, line, errorLine, logs, speed, run, stop, changeSpeed(value: Speed) {
+  return { runtime, activity, pauseRequested, line, errorLine, logs, speed, run, pause, resume, stop, changeSpeed(value: Speed) {
     currentSpeed.current = value;
     setSpeed(value);
   } };
