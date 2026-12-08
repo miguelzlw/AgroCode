@@ -2,6 +2,8 @@
 
 Aprenda Python programando um drone agrícola. Colha trigo, compre novos comandos e transforme instruções repetidas em rotinas que escolhem a ação certa para cada canteiro.
 
+![Terreno 4×4 com cercas ciano, uma raposa detectada pelo radar e o código Python da ronda no editor.](docs/preview.jpg)
+
 ## Rodar localmente
 
 Com Node.js 22.12 ou posterior, execute na pasta do projeto.
@@ -40,6 +42,8 @@ Com **Sensor de perímetro** e **Cerca de pulso**, a fazenda recebe raposas simu
 **Quarentena** introduz a verificação de integridade. `escanear_semente("feijao")` mostra o SHA-256 esperado e o encontrado para um lote fictício. Use `quarentenar_semente()` para separar um lote alterado ou `isolar_canteiro()` para limpar um cultivo já contaminado.
 
 **Canteiro-isca** libera `criar_isca("norte")`. Corvos passam por cima das cercas e pragas contaminam canteiros saudáveis. Uma isca no setor certo retém a ameaça para observação e ilustra o conceito de *honeypot*.
+
+Veja o [roteiro completo e a API da fazenda](docs/api-da-fazenda.md).
 
 Ações bem-sucedidas fazem o trigo crescer. Mude a apresentação com **1×**, **2×** ou **5×** e encerre um script com **Parar**. **Ctrl + Enter** ou **⌘ + Enter** executa o programa a partir do editor. O terreno, o código e o desbloqueio são gravados no navegador.
 
