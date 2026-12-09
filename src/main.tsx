@@ -3,6 +3,9 @@ import '@fontsource-variable/manrope';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/400-italic.css';
 import { App } from './app/App';
+import { reloadWithIsolation } from './app/prepareIsolation';
 import './app/styles.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+void reloadWithIsolation().then((reloading) => {
+  if (!reloading) createRoot(document.getElementById('root')!).render(<App />);
+});
