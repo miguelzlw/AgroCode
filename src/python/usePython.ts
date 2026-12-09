@@ -8,7 +8,7 @@ type Activity = 'idle' | 'running' | 'paused' | 'stopping';
 type Log = { text: string; kind: 'info' | 'good' | 'warn'; id: number };
 type Session = { id: number; control: Int32Array; timeout?: number };
 
-export function usePython(onAction: (action: FarmAction, speed: Speed) => Promise<void>) {
+export function usePython(onAction: (action: FarmAction, speed: Speed) => Promise<void>, onComplete: () => void) {
   const [runtime, setRuntime] = useState<Runtime>('loading');
   const [activity, setActivity] = useState<Activity>('idle');
   const [pauseRequested, setPauseRequested] = useState(false);
@@ -23,7 +23,9 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
   const session = useRef<Session | null>(null);
   const currentSpeed = useRef(speed);
   const handleAction = useRef(onAction);
+  const handleComplete = useRef(onComplete);
   handleAction.current = onAction;
+  handleComplete.current = onComplete;
 
   function log(text: string, kind: Log['kind'] = 'info') {
     const id = ++logId.current;
@@ -95,6 +97,7 @@ export function usePython(onAction: (action: FarmAction, speed: Speed) => Promis
         setPauseRequested(false);
         setLine(null);
         setErrorLine(data.line ?? null);
+        if (data.status === 'finished') handleComplete.current();
         const location = data.line ? `Linha ${data.line}. ` : '';
         log(location + data.message, data.status === 'finished' ? 'good' : data.status === 'error' ? 'warn' : 'info');
       }

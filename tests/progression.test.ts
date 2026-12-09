@@ -2,26 +2,43 @@ import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { upgrades } from '../src/content/upgrades/tree';
-import { applyCommand, fieldRoute, growStage, maturity, newFarm } from '../src/game/simulation/farm';
+import { applyCommand, expandFarm, fieldRoute, growStage, maturity, newFarm } from '../src/game/simulation/farm';
 import { loadSave } from '../src/persistence/save';
 import { buyUpgrade } from '../src/progression/purchase';
 import { introducePerimeter, scanPerimeter, unlockBait } from '../src/game/defense/perimeter';
 import { inspectSeed, newSeedLab } from '../src/game/defense/seedLab';
+import { advanceCampaign, awardBonuses, newCampaign, recordBonusAction, type BonusRun } from '../src/progression/campaign';
 
-test('upgrades debit only once and require their parents', () => {
+test('upgrades debit only once and require both their parent and mission', () => {
   const farm = { ...newFarm(), credits: 8 };
+  const start = newCampaign();
   const [repetition, variables, decisions] = upgrades;
-  assert.equal(buyUpgrade(variables, farm, []), null);
-  const first = buyUpgrade(repetition, farm, []);
+  assert.equal(buyUpgrade(repetition, { ...farm, credits: 1_000_000 }, [], start), null);
+  assert.equal(buyUpgrade(variables, farm, [], start), null);
+  const first = buyUpgrade(repetition, farm, [], { ...start, completed: 1 });
   assert.ok(first);
   assert.equal(first.farm.credits, 6);
-  assert.equal(buyUpgrade(repetition, first.farm, first.unlocked), null);
-  assert.equal(buyUpgrade(decisions, first.farm, first.unlocked), null);
-  const second = buyUpgrade(variables, first.farm, first.unlocked);
+  assert.equal(buyUpgrade(repetition, first.farm, first.unlocked, { ...start, completed: 1 }), null);
+  assert.equal(buyUpgrade(decisions, first.farm, first.unlocked, { ...start, completed: 2 }), null);
+  const second = buyUpgrade(variables, first.farm, first.unlocked, { ...start, completed: 2 });
   assert.ok(second);
-  const third = buyUpgrade(decisions, second.farm, second.unlocked);
+  const third = buyUpgrade(decisions, second.farm, second.unlocked, { ...start, completed: 2 });
   assert.deepEqual(third?.unlocked, ['repeticao', 'variaveis', 'decisoes']);
   assert.equal(third?.farm.credits, 2);
+});
+
+test('starter wheat, repeated tiles and plain sequential plantings do not pass missions', () => {
+  const initial = newCampaign();
+  const mature = { ...newFarm(), position: 1 };
+  const starter = applyCommand(mature, 'colher', 1);
+  assert.equal(advanceCampaign(initial, starter, []), initial);
+  const stage2 = { ...initial, completed: 1 };
+  const planting = applyCommand(newFarm(), 'plantar', 1);
+  assert.equal(advanceCampaign(stage2, planting, ['repeticao']), stage2);
+  const withLoop = { ...planting, evidence: { while: true, for: false, if: false, function: false, collection: false } };
+  const halfway = advanceCampaign(stage2, withLoop, ['repeticao']);
+  assert.equal(halfway.counts.plantioWhile, 1);
+  assert.equal(advanceCampaign(halfway, withLoop, ['repeticao']).completed, 1);
 });
 
 test('a saved MVP keeps the script, farm and Repetição', () => {
@@ -34,7 +51,7 @@ test('a saved MVP keeps the script, farm and Repetição', () => {
     configurable: true, value: { getItem: () => JSON.stringify({ farm: oldFarm, unlocked: true, code }) },
   });
   try {
-    assert.deepEqual(loadSave(), { farm, unlocked: ['repeticao'], code });
+    assert.deepEqual(loadSave(), { farm, unlocked: ['repeticao'], code, campaign: newCampaign() });
   } finally {
     if (storage) Object.defineProperty(globalThis, 'localStorage', storage);
     else Reflect.deleteProperty(globalThis, 'localStorage');
@@ -46,13 +63,33 @@ test('expanding preserves coordinates, age and drone position', () => {
   const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso'] as const;
   const expansion = upgrades.find(({ id }) => id === 'expansao');
   assert.ok(expansion);
-  const result = buyUpgrade(expansion, farm, [...unlocked]);
+  const result = buyUpgrade(expansion, farm, [...unlocked], { ...newCampaign(), completed: 3 });
   assert.ok(result);
   assert.equal(result.farm.size, 4);
   assert.equal(result.farm.plots.length, 16);
   assert.deepEqual(fieldRoute(4)[result.farm.position], fieldRoute(2)[farm.position]);
   assert.deepEqual(result.farm.plots[result.farm.position], farm.plots[farm.position]);
   assert.equal(result.farm.plots.filter(Boolean).length, 2);
+});
+
+test('sunflowers on the edge mature earlier than sunflowers in the center', () => {
+  const farm = { ...newFarm(), plots: Array.from({ length: 16 }, () => null), size: 4 as const };
+  const edge = applyCommand(farm, 'plantar', 1, 'girassol');
+  const center = applyCommand({ ...farm, position: 6 }, 'plantar', 1, 'girassol');
+  assert.equal(growStage(edge.state.plots[0], 5), maturity);
+  assert.notEqual(growStage(center.state.plots[6], 5), maturity);
+});
+
+test('the optional full lap awards a badge for sixteen distinct for-loop movements', () => {
+  let farm = expandFarm(newFarm());
+  const run: BonusRun = { size: 4, start: 0, position: 0, moves: new Set(), steps: 0, cleanMoves: true, protections: 0, breaches: 0 };
+  for (let step = 0; step < 16; step++) {
+    const action = applyCommand(farm, 'mover', 1);
+    recordBonusAction(run, { ...action, evidence: { while: false, for: true, if: false, function: false, collection: false } });
+    farm = action.state;
+  }
+  assert.deepEqual(awardBonuses(newCampaign(), run).bonuses, ['volta']);
+  assert.deepEqual(awardBonuses(newCampaign(), { ...run, steps: 17 }).bonuses, []);
 });
 
 test('beans pair only on adjacent tiles and directional movement respects edges', () => {

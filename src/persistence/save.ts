@@ -3,19 +3,33 @@ import { firstProgram } from '../content/manual/pt-BR/lessons';
 import { upgrades, type UpgradeId } from '../content/upgrades/tree';
 import { introducePerimeter, restorePerimeter, unlockBait } from '../game/defense/perimeter';
 import { newSeedLab, restoreSeedLab } from '../game/defense/seedLab';
+import { newCampaign, restoreCampaign, type Campaign } from '../progression/campaign';
 
-type Save = { farm: Farm; unlocked: UpgradeId[]; code: string };
+export type Save = { farm: Farm; unlocked: UpgradeId[]; code: string; campaign: Campaign };
 const key = 'horta-de-sinal.v1';
+const activeKey = 'horta-de-sinal.active-farm';
+export type FarmSlot = 'original' | 'practice';
+const keyFor = (slot: FarmSlot) => slot === 'practice' ? `${key}.practice` : key;
+
+export function activeSlot(): FarmSlot {
+  try { return localStorage.getItem(activeKey) === 'practice' ? 'practice' : 'original'; }
+  catch { return 'original'; }
+}
+
+export function selectSlot(slot: FarmSlot) {
+  try { localStorage.setItem(activeKey, slot); }
+  catch { /* The active farm can still change in this session. */ }
+}
 
 function readPlot(raw: unknown, tick: number, size: Farm['size']): Plot | null | undefined {
   if (raw === null) return null;
   if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw <= tick) return { crop: 'trigo', plantedAt: raw };
   if (!raw || typeof raw !== 'object') return undefined;
-  const { crop, plantedAt, companion, compromised } = raw as Partial<Plot>;
-  if ((crop === 'trigo' || (size === 4 && crop === 'feijao')) && typeof plantedAt === 'number'
+  const { crop, plantedAt, companion, exposed, compromised } = raw as Partial<Plot>;
+  if ((crop === 'trigo' || (size === 4 && (crop === 'feijao' || crop === 'girassol'))) && typeof plantedAt === 'number'
     && Number.isSafeInteger(plantedAt) && plantedAt <= tick) {
     return { crop, plantedAt, ...(crop === 'feijao' && companion === true ? { companion: true } : {}),
-      ...(compromised === true ? { compromised: true } : {}) };
+      ...(crop === 'girassol' && exposed === true ? { exposed: true } : {}), ...(compromised === true ? { compromised: true } : {}) };
   }
 }
 
@@ -32,9 +46,9 @@ function readFarm(raw: unknown): Farm | null {
   return { size, position, tick, credits, harvested, plots, ...(perimeter ? { perimeter } : {}), ...(seedLab ? { seedLab } : {}) };
 }
 
-export function loadSave(): Save {
+export function loadSave(slot: FarmSlot = 'original'): Save {
   try {
-    const save = JSON.parse(localStorage.getItem(key) ?? 'null');
+    const save = JSON.parse(localStorage.getItem(keyFor(slot)) ?? 'null');
     if (save && typeof save.code === 'string') {
       const farm = readFarm(save.farm);
       if (farm) {
@@ -45,18 +59,19 @@ export function loadSave(): Save {
         }
         const restored = unlocked.includes('sensor') ? introducePerimeter(farm, unlocked.includes('cerca')) : farm;
         if (unlocked.includes('quarentena') && !restored.seedLab) restored.seedLab = newSeedLab();
-        return { farm: unlocked.includes('iscas') ? unlockBait(restored) : restored, code: save.code, unlocked };
+        return { farm: unlocked.includes('iscas') ? unlockBait(restored) : restored, code: save.code, unlocked,
+          campaign: restoreCampaign(save.campaign) };
       }
     }
   } catch {
     // The game is also playable when browser storage is unavailable.
   }
-  return { farm: newFarm(), unlocked: [], code: firstProgram };
+  return { farm: newFarm(), unlocked: [], code: firstProgram, campaign: newCampaign() };
 }
 
-export function writeSave(save: Save) {
+export function writeSave(save: Save, slot: FarmSlot = 'original') {
   try {
-    localStorage.setItem(key, JSON.stringify(save));
+    localStorage.setItem(keyFor(slot), JSON.stringify(save));
   } catch {
     // Preserve the current in-memory session when storage is unavailable.
   }

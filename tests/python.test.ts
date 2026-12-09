@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 import { loadPyodide } from 'pyodide';
-import { lessons } from '../src/content/manual/pt-BR/lessons';
+import { programs } from './fixtures/programs';
 import { introducePerimeter, unlockBait } from '../src/game/defense/perimeter';
 import { newSeedLab } from '../src/game/defense/seedLab';
-import { applyCommand, expandFarm, newFarm, readFarm, type Command, type Farm, type FarmAction } from '../src/game/simulation/farm';
+import { applyCommand, expandFarm, newFarm, type Command, type Farm, type FarmAction } from '../src/game/simulation/farm';
+import { trackExecution } from '../src/progression/evidence';
+import { advanceCampaign, newCampaign } from '../src/progression/campaign';
+import { buyUpgrade } from '../src/progression/purchase';
+import { upgrades, type UpgradeId } from '../src/content/upgrades/tree';
 
 let python: Awaited<ReturnType<typeof loadPyodide>>;
 
@@ -19,16 +23,17 @@ function execute(source: string, unlocked: string[] = [], initialFarm = newFarm(
   let interrupted = false;
   const actions: FarmAction[] = [];
   const output: string[] = [];
+  const evidence = trackExecution();
   const scope = python.runPython("{'execute': execute}");
   const bindings = {
     source, unlocked: JSON.stringify(unlocked),
-    command: (name: Command, line: number, argument?: string) => {
-      const action = applyCommand(farm, name, line, argument);
+    command: (name: Command, line: number, context: string, argument?: string) => {
+      const action = evidence.annotate(farm, applyCommand(farm, name, line, argument), context, argument);
       actions.push(action);
       farm = action.state;
       return action.success;
     },
-    query: (name: string, argument?: string) => JSON.stringify(readFarm(farm, name, argument)),
+    query: (name: string, argument?: string) => JSON.stringify(evidence.query(farm, name, argument)),
     on_line: (line: number) => { if (line === stopAtLine) interrupted = true; },
     on_output: (text: string) => output.push(text), stopped: () => interrupted,
   };
@@ -42,11 +47,11 @@ function execute(source: string, unlocked: string[] = [], initialFarm = newFarm(
 }
 
 test('MVP programs continue to grow, harvest and fill the field', () => {
-  const first = execute(lessons.basics.example);
+  const first = execute(programs.basics);
   assert.equal(first.status, 'finished');
   assert.equal(first.farm.harvested, 1);
   assert.deepEqual(first.actions.map(({ line }: FarmAction) => line), [2, 3, 4, 5, 6, 7]);
-  const loop = execute(lessons.repeticao.example, ['repeticao'], first.farm);
+  const loop = execute(programs.repeticao, ['repeticao'], first.farm);
   assert.equal(loop.status, 'finished');
   assert.ok(loop.farm.plots.every((plot: Farm['plots'][number]) => plot !== null));
 });
@@ -61,8 +66,8 @@ test('unbought structures stop before any field actions', () => {
 
 test('manual shows query values and uses branching to harvest and replant', () => {
   const unlocked = ['repeticao', 'variaveis', 'decisoes'];
-  assert.deepEqual(execute(lessons.variaveis.example, unlocked).output, ['False', 'False']);
-  const decisions = execute(lessons.decisoes.example, unlocked);
+  assert.deepEqual(execute(programs.variaveis, unlocked).output, ['False', 'False']);
+  const decisions = execute(programs.decisoes, unlocked);
   assert.equal(decisions.status, 'finished');
   assert.equal(decisions.farm.harvested, 2);
   assert.equal(decisions.farm.position, 0);
@@ -86,7 +91,7 @@ test('stopping on the next traced line leaves its action unapplied', () => {
 test('for visits each tile and the expansion lesson grows beans on the 4 × 4 field', () => {
   const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao'];
   const farm = expandFarm(newFarm());
-  const run = execute(lessons.expansao.example, unlocked, farm);
+  const run = execute(programs.expansao, unlocked, farm);
   assert.equal(run.status, 'finished');
   assert.equal(run.farm.position, farm.position);
   assert.equal(run.farm.plots.filter((plot: Farm['plots'][number]) => plot?.crop === 'feijao').length, 16);
@@ -96,13 +101,13 @@ test('for visits each tile and the expansion lesson grows beans on the 4 × 4 fi
 test('lists, dictionaries and functions keep their normal Python behavior', () => {
   const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes'];
   const farm = expandFarm(newFarm());
-  const route = execute(lessons.listas.example, unlocked, farm);
+  const route = execute(programs.listas, unlocked, farm);
   assert.equal(route.status, 'finished');
   assert.equal(route.actions.filter(({ command }: FarmAction) => command === 'mover').length, 4);
   assert.equal(route.farm.position, 0);
   assert.deepEqual(route.output, ['leste']);
-  assert.equal(execute(lessons.dicionarios.example, unlocked, farm).status, 'finished');
-  const routine = execute(lessons.funcoes.example, unlocked, farm);
+  assert.equal(execute(programs.dicionarios, unlocked, farm).status, 'finished');
+  const routine = execute(programs.funcoes, unlocked, farm);
   assert.equal(routine.status, 'finished');
   assert.deepEqual(routine.output, ['True', 'True', 'True', 'True']);
   assert.ok(routine.actions.some(({ line }: FarmAction) => line === 5));
@@ -125,7 +130,7 @@ test('in-game collection bounds and error locations avoid browser overload', () 
 test('the defense lesson reads a dictionary and blocks a simulated intruder', () => {
   const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes', 'sensor', 'cerca'];
   const farm = introducePerimeter(expandFarm(newFarm()), true);
-  const patrol = execute(lessons.cerca.example, unlocked, farm);
+  const patrol = execute(programs.cerca, unlocked, farm);
   assert.equal(patrol.status, 'finished', patrol.message);
   assert.ok(patrol.farm.perimeter.blocked >= 1);
   assert.equal(patrol.farm.perimeter.lost, 0);
@@ -138,7 +143,7 @@ test('the defense lesson reads a dictionary and blocks a simulated intruder', ()
 test('the quarantine lesson compares SHA-256 values before using a new lot', () => {
   const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes', 'sensor', 'cerca', 'quarentena'];
   const farm = { ...expandFarm(newFarm()), seedLab: newSeedLab() };
-  const inspected = execute(lessons.quarentena.example, unlocked, farm);
+  const inspected = execute(programs.quarentena, unlocked, farm);
   assert.equal(inspected.status, 'finished', inspected.message);
   assert.ok(inspected.farm.seedLab.quarantined > 0);
   assert.equal(inspected.farm.plots.filter((plot: Farm['plots'][number]) => plot?.compromised).length, 0);
@@ -151,10 +156,53 @@ test('the quarantine lesson compares SHA-256 values before using a new lot', () 
 test('a combined patrol blocks foxes and observes crows and pests in bait plots', () => {
   const unlocked = ['repeticao', 'variaveis', 'decisoes', 'percurso', 'expansao', 'listas', 'dicionarios', 'funcoes', 'sensor', 'cerca', 'quarentena', 'iscas'];
   const farm = unlockBait({ ...expandFarm(newFarm()), seedLab: newSeedLab() });
-  const patrol = execute(lessons.iscas.example, unlocked, farm);
+  const patrol = execute(programs.iscas, unlocked, farm);
   assert.equal(patrol.status, 'finished', patrol.message);
   assert.ok(patrol.farm.perimeter.blocked > 0);
   assert.ok(patrol.farm.perimeter.captured >= 2);
   assert.equal(patrol.farm.perimeter.lost, 0);
   assert.equal(patrol.farm.perimeter.contaminated, 0);
+});
+
+test('all seven missions can be earned in order starting with an empty wallet', () => {
+  let farm = newFarm();
+  let unlocked: UpgradeId[] = [];
+  let campaign = newCampaign();
+  function run(code: string) {
+    const result = execute(code, unlocked, farm);
+    assert.equal(result.status, 'finished', result.message);
+    for (const action of result.actions) campaign = advanceCampaign(campaign, action, unlocked);
+    farm = result.farm;
+  }
+  function buy(id: UpgradeId) {
+    const upgrade = upgrades.find((item) => item.id === id)!;
+    const purchase = buyUpgrade(upgrade, farm, unlocked, campaign);
+    assert.ok(purchase, `purchase ${id}, coins ${farm.credits}, missions ${campaign.completed}`);
+    ({ farm, unlocked } = purchase);
+  }
+  run(programs.basics);
+  assert.equal(campaign.completed, 1);
+  buy('repeticao');
+  run(programs.repeticao);
+  assert.equal(campaign.completed, 2);
+  run('colher()\nmover()\n'.repeat(4));
+  buy('variaveis'); buy('decisoes');
+  run(programs.decisoes);
+  run(programs.decisoes);
+  assert.equal(campaign.completed, 3);
+  buy('percurso'); buy('expansao');
+  run(programs.expansao);
+  run(programs.percurso);
+  assert.equal(campaign.completed, 4);
+  buy('listas'); buy('dicionarios'); buy('funcoes'); buy('sementes');
+  run('def cultivar(semente):\n    if canteiro_vazio():\n        plantar(semente)\n\nsementes = ["trigo", "trigo", "feijao", "feijao", "girassol", "girassol"]\nfor semente in sementes:\n    cultivar(semente)\n    mover()');
+  run(programs.percurso);
+  assert.equal(campaign.completed, 5);
+  buy('sensor'); buy('cerca');
+  run(programs.cerca);
+  assert.equal(campaign.completed, 6);
+  buy('quarentena'); buy('iscas');
+  run(programs.quarentena);
+  run(programs.iscas);
+  assert.equal(campaign.completed, 7);
 });

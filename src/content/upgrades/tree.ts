@@ -1,5 +1,5 @@
 export type UpgradeId = 'repeticao' | 'variaveis' | 'decisoes' | 'percurso' | 'expansao'
-  | 'listas' | 'dicionarios' | 'funcoes' | 'motor' | 'sensor' | 'cerca' | 'quarentena' | 'iscas';
+  | 'listas' | 'dicionarios' | 'funcoes' | 'sementes' | 'motor' | 'sensor' | 'cerca' | 'quarentena' | 'iscas';
 
 export type Upgrade = {
   id: UpgradeId;
@@ -19,6 +19,7 @@ export const upgrades: Upgrade[] = [
   { id: 'listas', name: 'Listas', description: 'Guarde e percorra uma sequência', price: 4, requires: 'expansao', stage: 5 },
   { id: 'dicionarios', name: 'Dicionários', description: 'Organize dados por chave', price: 4, requires: 'listas', stage: 5 },
   { id: 'funcoes', name: 'Funções', description: 'Reaproveite rotinas de cultivo', price: 6, requires: 'dicionarios', stage: 5 },
+  { id: 'sementes', name: 'Sementes de girassol', description: 'Cultive girassóis que crescem mais rápido na borda', price: 4, requires: 'listas', stage: 5 },
   { id: 'motor', name: 'Motor ágil', description: 'Melhoria opcional de deslocamento', price: 4, requires: 'expansao', stage: 5 },
   { id: 'sensor', name: 'Sensor de perímetro', description: 'Detecte aproximações e consulte o setor', price: 6, requires: 'funcoes', stage: 6 },
   { id: 'cerca', name: 'Cerca de pulso', description: 'Programe barreiras e proteja a colheita', price: 6, requires: 'sensor', stage: 6 },

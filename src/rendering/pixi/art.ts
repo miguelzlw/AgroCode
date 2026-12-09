@@ -204,6 +204,24 @@ export function drawCompromisedCrop() {
   return g;
 }
 
+export function drawSunflowers(stage: number) {
+  const graphic = new Graphics();
+  for (const y of [-27, 0, 27]) {
+    for (const x of [-28, 0, 28]) {
+      graphic.ellipse(x + 2, y + 7, 7, 3).fill({ color: 0x49372b, alpha: 0.42 });
+      graphic.moveTo(x, y + 5).lineTo(x, y - stage * 3).stroke({ width: 2, color: 0x67854f });
+      graphic.ellipse(x - 3, y + 1, 4, 2).fill(0x8bad64);
+      graphic.ellipse(x + 3, y + 2, 4, 2).fill(0x6a9659);
+      if (stage >= 2) {
+        const radius = stage === 3 ? 5.4 : 3.1;
+        graphic.circle(x, y - stage * 3, radius + 1.3).fill(0xf4bc54);
+        graphic.circle(x, y - stage * 3, radius - 0.55).fill(stage === 3 ? 0x583b27 : 0xd79b42);
+      }
+    }
+  }
+  return graphic;
+}
+
 export function drawDrone() {
   const drone = new Graphics();
   for (const [x, y] of [[-24, -17], [24, -17], [-24, 17], [24, 17]]) {

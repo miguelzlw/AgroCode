@@ -1,5 +1,6 @@
 import type { loadPyodide } from 'pyodide';
-import { applyCommand, readFarm, type Command } from '../game/simulation/farm';
+import { applyCommand, type Command } from '../game/simulation/farm';
+import { trackExecution } from '../progression/evidence';
 import { linePermitCell, permitCell, stepModeCell, stopCell, type Request, type Response } from './bridge';
 import runner from './runner.py?raw';
 
@@ -29,14 +30,15 @@ worker.onmessage = async ({ data }: MessageEvent<Request>) => {
   const control = new Int32Array(data.control);
   const stopped = () => Atomics.load(control, stopCell) === 1;
   let farm = data.farm;
+  const evidence = trackExecution();
   let lastTrace = 0;
   const scope = python.runPython("{'execute': execute}");
   const bindings = {
     source,
     unlocked: JSON.stringify(unlocked),
-    command: (name: Command, line: number, argument?: string) => {
+    command: (name: Command, line: number, context: string, argument?: string) => {
       if (stopped()) return false;
-      const action = applyCommand(farm, name, line, argument);
+      const action = evidence.annotate(farm, applyCommand(farm, name, line, argument), context, argument);
       farm = action.state;
       Atomics.store(control, permitCell, 0);
       send({ type: 'action', id, action });
@@ -45,7 +47,7 @@ worker.onmessage = async ({ data }: MessageEvent<Request>) => {
       }
       return action.success;
     },
-    query: (name: string, argument?: string) => JSON.stringify(readFarm(farm, name, argument)),
+    query: (name: string, argument?: string) => JSON.stringify(evidence.query(farm, name, argument)),
     on_line: (line: number) => {
       if (Atomics.load(control, stepModeCell) === 1 && Atomics.exchange(control, linePermitCell, 0) === 0) {
         send({ type: 'paused', id, line });

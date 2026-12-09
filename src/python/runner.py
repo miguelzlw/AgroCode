@@ -18,7 +18,7 @@ QUERIES = {
 UPGRADE_NAMES = {"repeticao": "Repetição", "variaveis": "Variáveis", "decisoes": "Decisões",
                  "percurso": "Percurso contado", "expansao": "Expansão", "listas": "Listas",
                  "dicionarios": "Dicionários", "funcoes": "Funções", "sensor": "Sensor de perímetro",
-                 "cerca": "Cerca de pulso", "quarentena": "Quarentena", "iscas": "Canteiro-isca"}
+                 "cerca": "Cerca de pulso", "quarentena": "Quarentena", "iscas": "Canteiro-isca", "sementes": "Sementes de girassol"}
 BUILTINS = {"print": "variaveis", "range": "percurso", "len": "listas"}
 COMMAND_ARGUMENTS = {"mover": "percurso", "plantar": "expansao", "ativar_cerca": "cerca", "criar_isca": "iscas"}
 COMMAND_LEVEL = {"ativar_cerca": "cerca", "quarentenar_semente": "quarentena", "isolar_canteiro": "quarentena", "criar_isca": "iscas"}
@@ -127,6 +127,16 @@ def validate(tree, unlocked):
 
 
 class BoundedAddition(ast.NodeTransformer):
+    def visit_List(self, node):
+        self.generic_visit(node)
+        if isinstance(node.ctx, ast.Load):
+            return ast.copy_location(ast.Call(ast.Name("_colecao", ast.Load()), [node], []), node)
+        return node
+
+    def visit_Dict(self, node):
+        self.generic_visit(node)
+        return ast.copy_location(ast.Call(ast.Name("_colecao", ast.Load()), [node], []), node)
+
     def visit_BinOp(self, node):
         self.generic_visit(node)
         if isinstance(node.op, ast.Add):
@@ -142,11 +152,35 @@ class BoundedAddition(ast.NodeTransformer):
         return node
 
 
+def instruction_context(tree):
+    contexts = {}
+    blocks = {ast.While: "while", ast.For: "for", ast.If: "if"}
+
+    def collect(node, context, scope):
+        if isinstance(node, ast.Call):
+            contexts.setdefault((scope, node.lineno), set()).update(context)
+        if isinstance(node, ast.FunctionDef):
+            for statement in node.body:
+                collect(statement, frozenset(), node.name)
+            return
+        label = blocks.get(type(node))
+        for field, value in ast.iter_fields(node):
+            next_context = context | {label} if label and field in ("body", "orelse") else context
+            for child in value if isinstance(value, list) else (value,):
+                if isinstance(child, ast.AST):
+                    collect(child, next_context, scope)
+
+    collect(tree, frozenset(), "<module>")
+    return contexts
+
+
 def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
     unlocked = frozenset(json.loads(unlocked_json))
     last_line = 1
     steps = 0
     output_count = 0
+    used_collection = False
+    contexts = {}
 
     def trace(frame, event, _arg):
         nonlocal last_line, steps
@@ -168,10 +202,19 @@ def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
         def perform(*args):
             nonlocal steps
             steps = 0
-            line = sys._getframe(1).f_lineno
+            frame = sys._getframe(1)
+            line = frame.f_lineno
             if args and type(args[0]) is not str:
                 raise LessonError(line, f"Use texto entre aspas como argumento de {name}().")
-            result = command(name, line, *args)
+            if name == "plantar" and args and args[0] == "girassol":
+                require("sementes", unlocked, line)
+            context = {"collection"} if used_collection else set()
+            while frame is not None and frame.f_code.co_filename == FILENAME:
+                if frame.f_code.co_name != "<module>":
+                    context.add("function")
+                context.update(contexts.get((frame.f_code.co_name, frame.f_lineno), ()))
+                frame = frame.f_back
+            result = command(name, line, ",".join(sorted(context)), *args)
             if stopped():
                 raise KeyboardInterrupt
             return result
@@ -179,8 +222,10 @@ def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
 
     def read(name):
         def inspect(*args):
-            if name == "escanear_semente" and args and args[0] not in ("trigo", "feijao"):
-                raise LessonError(sys._getframe(1).f_lineno, "Escolha trigo ou feijao para inspecionar um lote.")
+            if name == "escanear_semente" and args and args[0] not in ("trigo", "feijao", "girassol"):
+                raise LessonError(sys._getframe(1).f_lineno, "Escolha trigo, feijao ou girassol para inspecionar um lote.")
+            if name == "escanear_semente" and args and args[0] == "girassol":
+                require("sementes", unlocked, sys._getframe(1).f_lineno)
             return json.loads(query(name, *args))
         return inspect
 
@@ -195,14 +240,20 @@ def execute(source, unlocked_json, command, query, on_line, on_output, stopped):
             raise LessonError(last_line, "Limite as listas e textos da fazenda a 512 elementos.")
         return operator.iadd(left, right) if in_place else left + right
 
+    def observe_collection(value):
+        nonlocal used_collection
+        used_collection = True
+        return value
+
     try:
         if len(source) > 24_000:
             raise LessonError(1, "O programa está acima do limite de 24.000 caracteres.")
         tree = ast.parse(source, filename=FILENAME)
         validate(tree, unlocked)
+        contexts = instruction_context(tree)
         tree = ast.fix_missing_locations(BoundedAddition().visit(tree))
         program = compile(tree, FILENAME, "exec")
-        environment = {"__builtins__": {}, "_somar": add, **{name: action(name) for name in COMMANDS}}
+        environment = {"__builtins__": {}, "_somar": add, "_colecao": observe_collection, **{name: action(name) for name in COMMANDS}}
         environment.update({name: read(name) for name, upgrade in QUERIES.items() if upgrade in unlocked})
         if "variaveis" in unlocked:
             environment["print"] = show

@@ -3,12 +3,14 @@ import { BookOpen, ChevronRight, CircleDot, Code2, Compass, Expand, GitBranch, G
 import { isHarvestable, type FarmAction } from '../game/simulation/farm';
 import { intruderNames } from '../game/defense/perimeter';
 import { progressionStage, totalStages, upgrades, type Upgrade, type UpgradeId } from '../content/upgrades/tree';
-import { loadSave, writeSave } from '../persistence/save';
-import { buyUpgrade, canBuyUpgrade } from '../progression/purchase';
+import { activeSlot, loadSave, selectSlot, writeSave } from '../persistence/save';
+import { buyUpgrade, upgradeBlock } from '../progression/purchase';
+import { advanceCampaign, awardBonuses, recordBonusAction, type BonusRun } from '../progression/campaign';
 import type { Speed } from '../python/bridge';
 import { usePython } from '../python/usePython';
 import { FarmMap, type MapControls } from '../rendering/pixi/FarmMap';
 import { Manual } from '../ui/manual/Manual';
+import { MissionPanel } from '../ui/campaign/MissionPanel';
 import { UpgradeTree } from '../ui/upgrades/UpgradeTree';
 
 const speeds = [1, 2, 5] as const;
@@ -16,22 +18,30 @@ const CodeEditor = lazy(async () => ({ default: (await import('../ui/editor/Code
 const quantity = (value: number, singular: string, plural: string) => `${value} ${value === 1 ? singular : plural}`;
 
 export function App() {
-  const [saved] = useState(loadSave);
+  const [slot, setSlot] = useState(activeSlot);
+  const [saved] = useState(() => loadSave(slot));
   const [farm, setFarm] = useState(saved.farm);
   const latestFarm = useRef(farm);
   const [unlocked, setUnlocked] = useState(saved.unlocked);
   const [code, setCode] = useState(saved.code);
+  const [campaign, setCampaign] = useState(saved.campaign);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [viewLarge, setViewLarge] = useState(false);
   const [lesson, setLesson] = useState<'basics' | UpgradeId>('basics');
   const map = useRef<MapControls | null>(null);
   const mapPanel = useRef<HTMLElement | null>(null);
   const output = useRef<HTMLDivElement>(null);
+  const bonusRun = useRef<BonusRun | null>(null);
   const python = usePython(async (action: FarmAction, speed: Speed) => {
     latestFarm.current = action.state;
     setFarm(action.state);
+    setCampaign((previous) => advanceCampaign(previous, action, unlocked));
+    if (bonusRun.current) recordBonusAction(bonusRun.current, action);
     const motor = unlocked.includes('motor') && action.command === 'mover' ? 4 / 3 : 1;
     await map.current?.animate(action, speed * motor);
+  }, () => {
+    const completed = bonusRun.current;
+    if (completed) setCampaign((previous) => awardBonuses(previous, completed));
   });
   const busy = python.activity !== 'idle';
   const paused = python.activity === 'paused';
@@ -42,24 +52,11 @@ export function App() {
   const compromisedCount = farm.plots.filter((plot) => plot?.compromised).length;
   const latestLog = python.logs.at(-1);
   const sourceLines = useMemo(() => code.split('\n'), [code]);
-  const nextUpgrade = upgrades.find((upgrade) => upgrade.id !== 'motor' && canBuyUpgrade(upgrade, unlocked, farm.credits));
+  const nextUpgrade = upgrades.find((upgrade) => upgrade.id !== 'motor' && !upgradeBlock(upgrade, unlocked, farm.credits, campaign));
   const stage = progressionStage(unlocked);
-  let nextObjective = 'Faça sua primeira colheita para liberar a repetição.';
-  if (stage === 2) nextObjective = plantedCount === farm.plots.length
-    ? 'O terreno está cheio. Colha o trigo maduro para continuar.' : 'Use um laço para preencher os canteiros vazios.';
-  if (stage >= 3) nextObjective = 'Consulte o estado do canteiro antes de colher ou plantar.';
-  if (stage >= 4) nextObjective = farm.size === 4
-    ? 'Plante feijão em canteiros vizinhos para acelerar o crescimento.' : 'Percorra o terreno com for e range.';
-  if (stage >= 5) nextObjective = 'Use listas, dicionários e funções para organizar as rotinas do drone.';
-  if (stage >= 6) nextObjective = unlocked.includes('cerca')
-    ? 'Use o sensor para ligar a cerca no setor da aproximação.' : 'Consulte o manual do sensor e prepare a cerca de pulso.';
-  if (stage >= 7) nextObjective = 'Confira a integridade dos lotes antes de plantar.';
-  if (unlocked.includes('iscas')) nextObjective = farm.perimeter?.blocked && farm.perimeter.captured && farm.seedLab?.quarantined
-    ? 'Você testou cercas, iscas e quarentena. Ajuste suas rondas e siga cultivando.'
-    : 'Combine cercas e iscas conforme a espécie indicada pelo sensor.';
-  if (nextUpgrade) nextObjective = `Compre ${nextUpgrade.name} na árvore para avançar.`;
+  const nextObjective = nextUpgrade ? `Melhoria disponível · ${nextUpgrade.name}` : 'Automatize a fazenda com Python.';
 
-  useEffect(() => writeSave({ farm, unlocked, code }), [farm, unlocked, code]);
+  useEffect(() => writeSave({ farm, unlocked, code, campaign }, slot), [farm, unlocked, code, campaign, slot]);
   useEffect(() => {
     if (consoleOpen && output.current) output.current.scrollTop = output.current.scrollHeight;
   }, [consoleOpen, python.logs]);
@@ -67,7 +64,7 @@ export function App() {
   const purchase = useCallback((upgrade: Upgrade) => {
     if (busy) return;
     const farm = latestFarm.current;
-    const updated = buyUpgrade(upgrade, farm, unlocked);
+    const updated = buyUpgrade(upgrade, farm, unlocked, campaign);
     if (updated) {
       if (updated.farm.size === farm.size) map.current?.sync(updated.farm);
       latestFarm.current = updated.farm;
@@ -75,7 +72,23 @@ export function App() {
       setUnlocked(updated.unlocked);
       setLesson(upgrade.id);
     }
-  }, [busy, unlocked]);
+  }, [busy, campaign, unlocked]);
+
+  function switchFarm() {
+    if (busy) return;
+    writeSave({ farm: latestFarm.current, unlocked, code, campaign }, slot);
+    const selected = slot === 'original' ? 'practice' : 'original';
+    const next = loadSave(selected);
+    selectSlot(selected);
+    latestFarm.current = next.farm;
+    bonusRun.current = null;
+    setSlot(selected);
+    setFarm(next.farm);
+    setUnlocked(next.unlocked);
+    setCampaign(next.campaign);
+    setCode(next.code);
+    setLesson('basics');
+  }
 
   function run(step = false) {
     if (paused) {
@@ -83,16 +96,10 @@ export function App() {
       return;
     }
     if (busy || python.runtime !== 'ready' || !code.trim()) return;
+    bonusRun.current = { size: farm.size, start: farm.position, position: farm.position, moves: new Set(), steps: 0, cleanMoves: true, protections: 0, breaches: 0 };
     python.run(code, farm, unlocked, step);
     if (window.matchMedia('(max-width: 720px)').matches) mapPanel.current?.scrollIntoView({ block: 'start' });
   }
-
-  const useExample = useCallback((example: string) => {
-    setCode(example);
-    const target = document.getElementById('editor');
-    target?.scrollIntoView({ block: 'nearest' });
-    target?.querySelector<HTMLElement>('.cm-content')?.focus({ preventScroll: true });
-  }, []);
 
   return <>
     <header className="site-header">
@@ -110,8 +117,11 @@ export function App() {
     <main id="oficina" className="workspace mx-auto">
       <div className="intro flex flex-wrap items-end justify-between gap-3">
         <div><h1>Área de cultivo</h1><p>{nextObjective}</p></div>
-        <div className="stage-pill"><Sprout size={15} /> Etapa {stage} de {totalStages}</div>
+        <div className="stage-pill"><Sprout size={15} /> {stage > campaign.completed + 1 ? 'Tecnologia' : 'Etapa'} {stage} de {totalStages}</div>
       </div>
+
+      <MissionPanel key={`${slot}-${campaign.completed}`} campaign={campaign} stage={stage} firstFlight={stage === 1 && farm.tick === 0}
+        slot={slot} busy={busy} onSwitch={switchFarm} />
 
       <div className={`workspace-grid ${viewLarge ? 'expanded-field' : ''}`}>
         <section className="panel map-panel" ref={mapPanel} aria-labelledby="map-title">
@@ -119,7 +129,7 @@ export function App() {
             <div className="panel-tools"><span className="meta"><Grid2X2 size={13} /> {farm.size} × {farm.size}</span><button className="icon-button" type="button" onClick={() => setViewLarge(!viewLarge)} aria-pressed={viewLarge} aria-label={viewLarge ? 'Restaurar tamanho do terreno' : 'Ampliar terreno'} title={viewLarge ? 'Restaurar tamanho' : 'Ampliar terreno'}><Expand size={16} /></button></div>
           </div>
           <div className="map-frame">
-            <FarmMap key={farm.size} farm={farm} ref={map} />
+            <FarmMap key={`${slot}-${farm.size}`} farm={farm} ref={map} />
             <div className="drone-chip"><i /> <span>Drone ativo</span></div>
             {farm.perimeter && <div className={`defense-chip ${farm.perimeter.intruder ? 'has-intruder' : ''}`} aria-live="polite">
               <Radar size={14} />{farm.perimeter.intruder ? `${intruderNames[farm.perimeter.intruder.kind]} · setor ${farm.perimeter.intruder.side}`
@@ -177,8 +187,8 @@ export function App() {
       </div>
 
       <div className="workspace-grid guides-grid">
-        <UpgradeTree unlocked={unlocked} credits={farm.credits} busy={busy} onBuy={purchase} onRead={setLesson} />
-        <Manual unlocked={unlocked} busy={busy} selected={lesson} onSelect={setLesson} onUse={useExample} />
+        <UpgradeTree unlocked={unlocked} credits={farm.credits} campaign={campaign} busy={busy} onBuy={purchase} onRead={setLesson} />
+        <Manual unlocked={unlocked} selected={lesson} onSelect={setLesson} />
       </div>
       <footer className="site-footer"><span><CircleDot size={13} /> Progresso salvo neste navegador</span><span>Horta de Sinal · MIT</span></footer>
     </main>

@@ -1,15 +1,17 @@
 import { advancePerimeter, armBait, armFence, scanPerimeter, type Perimeter, type Signal } from '../defense/perimeter';
 import { inspectSeed, isSeedCompromised, type SeedLab } from '../defense/seedLab';
 import { fieldRoute, isDirection, moves, type FieldSize } from './field';
+import type { ExecutionEvidence } from '../../progression/evidence';
 
 export { fieldRoute } from './field';
 export const maturity = 3;
 export const crops = {
   trigo: { label: 'Trigo', value: 2, waits: 2, companionWaits: 2 },
   feijao: { label: 'Feijão', value: 4, waits: 5, companionWaits: 3 },
+  girassol: { label: 'Girassol', value: 5, waits: 7, companionWaits: 7 },
 } as const;
 export type Crop = keyof typeof crops;
-export type Plot = { crop: Crop; plantedAt: number; companion?: boolean; compromised?: boolean };
+export type Plot = { crop: Crop; plantedAt: number; companion?: boolean; exposed?: boolean; compromised?: boolean };
 
 export type Command = 'mover' | 'plantar' | 'colher' | 'ativar_cerca' | 'quarentenar_semente' | 'isolar_canteiro' | 'criar_isca';
 export type Farm = {
@@ -23,6 +25,8 @@ export type FarmAction = {
   success: boolean;
   message: string;
   signal?: Signal;
+  harvested?: Plot;
+  evidence?: ExecutionEvidence;
 };
 
 export function newFarm(): Farm {
@@ -33,7 +37,7 @@ export function newFarm(): Farm {
 export function growStage(plot: Plot | null, tick: number) {
   if (!plot) return 0;
   const crop = crops[plot.crop];
-  const waits = plot.companion ? crop.companionWaits : crop.waits;
+  const waits = plot.crop === 'girassol' && plot.exposed ? 4 : plot.companion ? crop.companionWaits : crop.waits;
   const age = tick - plot.plantedAt;
   if (age >= waits) return maturity;
   return age >= Math.ceil(waits / 2) ? 2 : 1;
@@ -67,7 +71,7 @@ export function readFarm(farm: Farm, name: string, argument?: string) {
     case 'canteiro_contaminado': return Boolean(plot?.compromised);
     case 'escanear_semente': {
       const crop = argument ?? 'trigo';
-      if (!farm.seedLab || (crop !== 'trigo' && crop !== 'feijao')) return null;
+      if (!farm.seedLab || (crop !== 'trigo' && crop !== 'feijao' && crop !== 'girassol')) return null;
       return inspectSeed(farm.seedLab, crop);
     }
     default: throw new Error(`Consulta da fazenda desconhecida: ${name}`);
@@ -80,6 +84,7 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
   const route = fieldRoute(farm.size);
   let success = true;
   let message: string;
+  let harvested: Plot | undefined;
 
   switch (command) {
     case 'mover':
@@ -98,17 +103,18 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
       break;
     case 'plantar': {
       const crop = argument === undefined ? 'trigo' : argument;
-      if (crop !== 'trigo' && (crop !== 'feijao' || farm.size !== 4)) {
+      if (crop !== 'trigo' && (farm.size !== 4 || (crop !== 'feijao' && crop !== 'girassol'))) {
         return { command, state: farm, line, success: false, message: 'Esta semente ainda não está disponível.' };
       }
       success = plot === null;
       if (success) {
         const compromised = farm.seedLab ? isSeedCompromised(farm.seedLab) : false;
-        const planting: Plot = { crop, plantedAt: farm.tick + 1, ...(compromised ? { compromised: true } : {}) };
+        const [x, y] = route[farm.position];
+        const exposed = crop === 'girassol' && (x === 0 || y === 0 || x === farm.size - 1 || y === farm.size - 1);
+        const planting: Plot = { crop, plantedAt: farm.tick + 1, ...(compromised ? { compromised: true } : {}), ...(exposed ? { exposed: true } : {}) };
         state.plots[farm.position] = planting;
         if (farm.seedLab) state.seedLab = { ...farm.seedLab, lot: farm.seedLab.lot + 1 };
         if (crop === 'feijao' && !compromised) {
-          const [x, y] = route[farm.position];
           route.forEach(([column, row], index) => {
             const neighbor = state.plots[index];
             if (neighbor?.crop === crop && !neighbor.compromised && Math.abs(column - x) + Math.abs(row - y) === 1) {
@@ -124,6 +130,7 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
     case 'colher':
       success = isHarvestable(plot, farm.tick);
       if (plot && success) {
+        harvested = plot;
         const crop = crops[plot.crop];
         state.plots[farm.position] = null;
         state.credits += crop.value;
@@ -171,5 +178,5 @@ export function applyCommand(farm: Farm, command: Command, line: number, argumen
     state.tick += 1;
     signal = advancePerimeter(state, (current) => isHarvestable(current, state.tick));
   }
-  return { command, state, line, success, message, ...(signal ? { signal } : {}) };
+  return { command, state, line, success, message, ...(signal ? { signal } : {}), ...(harvested ? { harvested } : {}) };
 }

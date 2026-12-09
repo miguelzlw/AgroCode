@@ -1,6 +1,6 @@
 # API da fazenda
 
-O editor executa Python no navegador. Cada compra adiciona comandos ou construções ao programa. Consulte o manual dentro do jogo para abrir os exemplos do estágio atual e copiá-los para `fazenda.py`.
+O editor executa Python no navegador. O painel de missões mostra as ações que habilitam a próxima etapa. Depois de cumprir uma missão, use os créditos na árvore para adquirir novas construções e comandos. O manual apresenta sintaxe e comportamento da fazenda.
 
 | Etapa | Exercício | Sintaxe ou comandos |
 | --- | --- | --- |
@@ -8,19 +8,19 @@ O editor executa Python no navegador. Cada compra adiciona comandos ou construç
 | 2. Volta automática | Preencha os espaços vazios com um laço. | `while`, `tem_canteiros_vazios()` |
 | 3. Colher na hora certa | Escolha o que fazer de acordo com o estado de cada canteiro. | Variáveis, `if/elif/else`, `pode_colher()`, `canteiro_vazio()`, `print()` |
 | 4. Talhões maiores | Percorra o terreno 4×4 e plante feijão em canteiros vizinhos. | `for`, `range()`, `lado_terreno()`, argumentos de `mover()` e `plantar()` |
-| 5. Rotinas reutilizáveis | Guarde um trajeto, associe setores a cultivos e reutilize uma rotina. | Listas, dicionários, `len()`, `def`, `return` |
+| 5. Rotinas reutilizáveis | Combine coleções e uma função de plantio. Entregue trigo, feijão e girassol. | Listas, dicionários, `len()`, `def`, `return`, `plantar("girassol")` |
 | 6. Primeira defesa | Use os alertas para ligar a cerca no setor da raposa. | `detectar_invasor()`, `escanear_terreno()`, `ativar_cerca(setor)` |
 | 7. Defesa avançada | Inspecione lotes, isole cultivos e use iscas para conter corvos e pragas. | `escanear_semente(cultivo)`, `quarentenar_semente()`, `canteiro_contaminado()`, `isolar_canteiro()`, `criar_isca(setor)` |
 
 ## Terreno e cultivos
 
 - `mover()` avança um canteiro por uma rota circular que cobre o terreno inteiro. Com **Percurso contado**, indique uma direção entre `"norte"`, `"sul"`, `"leste"` e `"oeste"`.
-- `plantar()` usa trigo por padrão. Com **Expansão**, `plantar("feijao")` usa feijão. Cada plantio ocupa o canteiro atual.
-- `colher()` retira um cultivo maduro e sadio do canteiro atual. Trigo rende dois créditos. Feijão rende quatro.
+- `plantar()` usa trigo por padrão. **Expansão** libera feijão e **Sementes de girassol** libera girassol. Cada plantio ocupa o canteiro atual.
+- `colher()` retira um cultivo maduro e sadio do canteiro atual. Trigo rende dois créditos, feijão rende quatro e girassol rende cinco.
 - `tem_canteiros_vazios()` consulta o terreno inteiro. `pode_colher()`, `canteiro_vazio()` e `canteiro_contaminado()` consultam a célula sob o drone.
 - `lado_terreno()` devolve `2` ou `4`. Dois `for` aninhados com `range(lado_terreno())` dão uma volta completa usando `mover()`.
 
-Cada ação bem-sucedida avança um passo de tempo. As consultas devolvem valores sem avançar o relógio. O trigo amadurece após duas ações seguintes. O feijão leva cinco ações, ou três quando plantado ao lado de outro feijoeiro saudável.
+Cada ação bem-sucedida avança um passo de tempo. As consultas devolvem valores sem avançar o relógio. O trigo amadurece após duas ações seguintes. O feijão leva cinco ações, ou três quando plantado ao lado de outro feijoeiro saudável. O girassol leva quatro ações na borda e sete no centro.
 
 ## Perímetro e lotes
 

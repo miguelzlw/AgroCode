@@ -1,6 +1,6 @@
 import { Application, Container, Graphics, Rectangle, Sprite, Text } from 'pixi.js';
 import { fieldRoute, growStage, type Farm, type FarmAction } from '../../game/simulation/farm';
-import { drawBeans, drawCompromisedCrop, drawDrone, drawSoil, drawTerrain, drawWheat, worldSize } from './art';
+import { drawBeans, drawCompromisedCrop, drawDrone, drawSoil, drawSunflowers, drawTerrain, drawWheat, worldSize } from './art';
 import { makePerimeterLayer } from './perimeter';
 
 type Effect = { graphic: Graphics; x: number; y: number; vx: number; vy: number };
@@ -53,6 +53,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
   const cropStamps = {
     trigo: [1, 2, 3].map((stage) => makeStamp(drawWheat(stage))),
     feijao: [1, 2, 3].map((stage) => makeStamp(drawBeans(stage))),
+    girassol: [1, 2, 3].map((stage) => makeStamp(drawSunflowers(stage))),
   };
   const compromisedStamp = makeStamp(drawCompromisedCrop());
   const drone = new Sprite();
@@ -251,7 +252,7 @@ export async function createFarmScene(host: HTMLDivElement, initialFarm: Farm) {
       finish();
       app.destroy(true, { children: true });
       backdrop.remove();
-      for (const stamp of [...cropStamps.trigo, ...cropStamps.feijao, droneStamp, compromisedStamp]) stamp.texture.destroy(true);
+      for (const stamp of [...Object.values(cropStamps).flat(), droneStamp, compromisedStamp]) stamp.texture.destroy(true);
     },
   };
 }

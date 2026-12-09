@@ -53,6 +53,26 @@ svg { flex: none; }
 .intro { margin-bottom: 19px; }
 .intro h1 { margin: 0 0 3px; font-size: clamp(31px, 3.2vw, 47px); font-weight: 820; line-height: 1.13; letter-spacing: -0.063em; }
 .intro p { color: var(--soft); font-size: 14px; }
+.startup-message { margin: 24px; color: var(--soft); font: 13px var(--mono); }
+.mission-panel { padding: 13px 15px; margin-bottom: 16px; }
+.mission-heading { align-items: flex-start; }
+.campaign-switch { margin-left: auto; align-self: center; flex: none; padding: 6px 8px; border: 1px solid #425647; border-radius: 6px; color: #cbe8bd; font-size: 11px; font-weight: 760; }
+.campaign-switch:hover:not(:disabled) { background: #293e32; }
+.campaign-switch:disabled { opacity: .55; }
+.mission-checks { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 0; }
+.mission-checks li { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border: 1px solid #3b5144; border-radius: 6px; background: #213129; font-size: 11px; color: #d9e6da; }
+.mission-checks strong { color: var(--mint); font: 11px var(--mono); }
+.mission-checks .met { border-color: #709263; color: #c3eab2; }
+.mission-next, .mission-predict, .mission-hints, .mission-bonuses { margin-top: 8px; color: var(--soft); font-size: 11px; }
+.mission-next a { color: var(--mint); text-decoration: underline; }
+.mission-predict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.mission-predict > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.mission-predict button, .mission-hints button { display: inline-flex; align-items: center; gap: 5px; border-radius: 5px; padding: 4px 6px; background: #283b31; color: #c8ebac; }
+.mission-predict button:hover, .mission-hints button:hover, .mission-predict button[aria-pressed=true] { background: #3a5340; }
+.mission-hints ol, .mission-bonuses ul { margin-top: 6px; padding-left: 18px; }
+.mission-hints ol { list-style: decimal; }
+.mission-bonuses summary { display: flex; align-items: center; gap: 6px; cursor: pointer; color: #c6ebaf; }
+.mission-bonuses li svg { display: inline; }
 .stage-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #3b5343; background: #24362c; border-radius: 7px; padding: 7px 9px; color: #cbe8bd; font: 11px var(--mono); }
 .stage-pill svg { color: var(--mint); }
 .workspace-grid { display: grid; grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr); gap: 17px; align-items: stretch; }
@@ -143,6 +163,7 @@ svg { flex: none; }
 .tree-node strong, .tree-node div > span { display: block; }
 .tree-node strong { color: #e3eee0; font-size: 12px; font-weight: 800; }
 .tree-node div > span { font-size: 11px; color: var(--soft); }
+.tree-node div > .upgrade-requirement { color: var(--gold); font-size: 10px; }
 .tree-node code { font: 10px var(--mono); }
 .node-symbol { flex: none; display: grid; place-items: center; background: #344a39; color: #c0efa2; border-radius: 6px; width: 30px; height: 30px; }
 .tree-locked { border-color: #3b463b; background: #1b2824; }
@@ -195,6 +216,10 @@ svg { flex: none; }
   .guides-grid > #manual { position: static; }
 }
 @media (max-width: 420px) { .debug-button span { display: none; } }
+@media (max-width: 520px) {
+  .mission-heading { flex-wrap: wrap; }
+  .campaign-switch { margin-left: 0; }
+}
 @media (max-width: 360px) {
   .map-footer { gap: 7px 12px; }
   .map-footer, .credits { font-size: 10px; }
